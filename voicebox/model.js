@@ -99,6 +99,14 @@ export function normalizeWork(w = {}) {
     url: str(w.url),
     images: list(w.images),
     reviewCard: list(w.reviewCard), // 대표 리뷰카드 이미지 (카드가 길면 여러 장)
+    // 대본 파일 (개인판 기능: 원문 PDF·번역 텍스트). 파일은 images/작품/ 폴더에 두고 동기화 상자로 같이 옮겨요. 노션에는 보내지 않아요.
+    scripts: (Array.isArray(w.scripts) ? w.scripts : []).map((x) => ({
+      src: str(x?.src).replace(/^\//, ''),
+      kind: x?.kind === 'b' ? 'b' : 'a', // a 원문 · b 번역
+      type: x?.type === 'text' ? 'text' : 'pdf',
+      name: str(x?.name).slice(0, 200),
+      size: Number(x?.size) || 0,
+    })).filter((x) => /^images\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+$/.test(x.src)),
     status: ['미청취', '청취 중', '청취 완료'].includes(str(w.status)) ? str(w.status) : '',
     rating: rating >= 1 && rating <= 5 ? rating : 0,
     lastPlayed: normalizeDate(w.lastPlayed),

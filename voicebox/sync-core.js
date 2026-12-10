@@ -3,7 +3,7 @@
 // 아이맥(server/sync.mjs)과 폰 앱(mobile/local-api.js)이 함께 써요. 같은 작품은 최근에 고친 쪽을 남겨요.
 // 이미지 경로는 'images/작품/파일' 모양으로 주고받아요.
 
-export const filePaths = (w) => [...(w.images || []), ...(w.reviewCard || [])]
+export const filePaths = (w) => [...(w.images || []), ...(w.reviewCard || []), ...(w.scripts || []).map((x) => x?.src)]
   .map((p) => String(p).replace(/^\//, ''))
   .filter((p) => /^images\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+$/.test(p));
 

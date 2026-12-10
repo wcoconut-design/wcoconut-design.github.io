@@ -163,6 +163,19 @@ async function saveUpload(workId, blob) {
   return rel;
 }
 
+// 대본 파일 (개인판): 원문 PDF · 번역 텍스트. 이미지와 같은 저장소에 두고 동기화 상자로 같이 옮겨요.
+async function saveScript(workId, blob) {
+  const type = (blob?.type || '').split(';')[0];
+  const ext = type === 'application/pdf' ? 'pdf' : type === 'text/plain' ? 'txt' : '';
+  if (!ext) throw new ApiError('PDF나 텍스트 파일만 올릴 수 있어요.');
+  if (blob.size > 25 * 1024 * 1024) throw new ApiError('파일은 25MB 이하로 올려 주세요.');
+  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-1', await blob.arrayBuffer()))].slice(0, 6).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const rel = `images/${String(workId || 'new').replace(/[^A-Za-z0-9_-]/g, '') || 'new'}/s-${hash}.${ext}`;
+  const cache = await caches.open(IMAGE_CACHE);
+  await cache.put(imgKey(rel), new Response(blob, { headers: { 'Content-Type': type } }));
+  return { src: rel, size: blob.size };
+}
+
 /* ---------- 동기화 상자 (PC·다른 기기와 주고받기) ---------- */
 // 정보 채우기 서버(같은 Cloudflare Worker)에 동기화 보관함을 붙여서 써요. 설정에서 켜고 꺼요.
 // 자동 동기화는 기본으로 꺼져 있어요. ('자동으로 동기화'를 직접 켠 경우만, v2부터)
@@ -331,6 +344,7 @@ async function handle(method, path, url, body) {
     const keys = Object.keys(h.data).filter((k) => k in normalizeWork({}) && !['id', 'notionPageId', 'createdAt', 'updatedAt'].includes(k));
     return fullItem(update(id, Object.fromEntries(keys.map((k) => [k, h.data[k]])), '이력에서 되돌림'));
   }
+  if (method === 'POST' && path === 'script-upload') return await saveScript(url.searchParams.get('work'), body);
   if (method === 'POST' && path === 'upload') return { src: await saveUpload(url.searchParams.get('work'), body) };
   if (method === 'GET' && path === 'sync/status') return syncStatus();
   if (method === 'POST' && path === 'sync/config') { const b = JSON.parse(body || '{}'); localStorage.setItem('voicebox.sync', JSON.stringify({ on: !!b.on, v: 2 })); return syncStatus(); }
@@ -401,10 +415,10 @@ async function handle(method, path, url, body) {
   if (path === 'images/unused' || (method === 'POST' && path === 'images/cleanup')) {
     const used = new Set(), coverUsed = new Set();
     const add = (list) => { for (const p of list || []) { const v = String(p); if (/^\/?images\//.test(v)) used.add(v.replace(/^\//, '')); const pp = phonePath(v); if (pp) used.add(pp); if (/^https:/.test(v)) coverUsed.add(v); } };
-    for (const w of works) { add(w.images); add(w.reviewCard); }
-    for (const sn of (await kvGet('snaps')) || []) for (const w of (await kvGet('snap:' + sn.at)) || []) { add(w.images); add(w.reviewCard); }
+    for (const w of works) { add(w.images); add(w.reviewCard); add((w.scripts || []).map((x) => x.src)); }
+    for (const sn of (await kvGet('snaps')) || []) for (const w of (await kvGet('snap:' + sn.at)) || []) { add(w.images); add(w.reviewCard); add((w.scripts || []).map((x) => x.src)); }
     const since = Date.now() - 30 * 864e5;
-    for (const h of await allHistory()) if (h?.data && Date.parse(h.at) > since) { add(h.data.images); add(h.data.reviewCard); }
+    for (const h of await allHistory()) if (h?.data && Date.parse(h.at) > since) { add(h.data.images); add(h.data.reviewCard); add((h.data.scripts || []).map((x) => x.src)); }
     const img = await caches.open(IMAGE_CACHE), cov = await caches.open('vb-covers');
     const rel = (u) => (decodeURI(new URL(u).pathname).match(/\/(images\/.+)$/) || [])[1] || '';
     const unused = (await img.keys()).filter((r) => !used.has(rel(r.url)));

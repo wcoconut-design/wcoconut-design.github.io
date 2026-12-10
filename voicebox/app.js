@@ -223,6 +223,8 @@ const NAV = [
   ['unreviewed', '감상 안 쓴 작품', (w) => !w.review],
   ['hidden', '숨긴 작품', (w) => w.hidden],
 ];
+// 개인판(PC 로컬판·개인용 폰 앱): 대본을 붙인 작품 모아보기
+if (window.VB_SCRIPTS) NAV.splice(NAV.length - 1, 0, ['scripts', '대본 있는 작품', (w) => (w.scripts || []).length > 0]);
 // 메뉴 이름 영어 버전 (설정 → 보기 → 메뉴 이름)
 const MENU_EN = {
   all: 'All Works', played: 'Listened', unplayed: 'Not Yet', fav: 'Favorites', reviewed: 'Reviewed',
@@ -230,7 +232,7 @@ const MENU_EN = {
   'g-library': 'LIBRARY', 'g-notion': 'NOTION', 'g-folders': 'FOLDERS', 'new-folder': '+ New',
   settings: 'Settings', 'tab-list': 'List', 'tab-search': 'Search', 'tab-menu': 'Library', 'tab-settings': 'Settings',
   'pending-title': 'Pending Sync', 'stats-title': 'Stats', 'add': '+ Add',
-  'tab-home': 'Home', 'tab-stats': 'Stats',
+  'tab-home': 'Home', 'tab-stats': 'Stats', scripts: 'With Scripts',
 };
 const MENU_JA = {
   all: 'すべての作品', played: '聴いた作品', unplayed: '未聴の作品', fav: 'お気に入り', reviewed: '感想あり',
@@ -238,7 +240,7 @@ const MENU_JA = {
   'g-library': 'ライブラリ', 'g-notion': 'Notion', 'g-folders': 'フォルダ', 'new-folder': '+ 新規',
   settings: '設定', 'tab-list': 'リスト', 'tab-search': '検索', 'tab-menu': 'ライブラリ', 'tab-settings': '設定',
   'pending-title': 'Notion反映待ち', 'stats-title': '統計', 'add': '+ 作品を追加',
-  'tab-home': 'ホーム', 'tab-stats': '統計',
+  'tab-home': 'ホーム', 'tab-stats': '統計', scripts: '台本あり',
 };
 const MENU_KO = {
   toreview: '감상 쓸 작품',
@@ -374,6 +376,7 @@ function renderChips(pending) {
     S.nav === 'listening' || S.works.some((w) => w.status === '청취 중' && visible(w)) ? chip('listening', tr('chipListening')) : '',
     chip('played', tr('chipPlayed')), chip('unplayed', tr('chipUnplayed')),
     chip('reviewed', tr('chipReviewed')),
+    window.VB_SCRIPTS && (S.nav === 'scripts' || S.works.some((w) => (w.scripts || []).length)) ? chip('scripts', L('대본')) : '',
     S.nav === 'toreview' ? chip('toreview', menuText('toreview')) : '',
     `<button type="button" class="nchip${inFolder ? ' on' : ''}" data-folder-sheet>${esc(inFolder ? S.nav.slice(7) : tr('chipFolder'))} <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`,
     S.nav === 'hidden' ? chip('hidden', tr('chipHidden')) : '',
@@ -530,7 +533,7 @@ document.addEventListener('error', (e) => {
 }, true);
 
 const rowAttrs = (w, cls) => `class="row ${cls}${S.selected === w.id ? ' on' : ''}${w.hidden ? ' is-hidden' : ''}${S.selectMode && S.picked.has(w.id) ? ' picked' : ''}" role="listitem" tabindex="0" data-id="${esc(w.id)}"`;
-const marks = (w) => (w.format === 'cd' ? '<span class="tag-cd">CD</span>' : '') + (w.hidden ? `<span class="tag-hidden">${L("숨김")}</span>` : '') + (pendingTest(w) ? `<span class="dot-pending" title="${L("노션 반영 대기")}"></span>` : '');
+const marks = (w) => (w.format === 'cd' ? '<span class="tag-cd">CD</span>' : '') + (window.VB_SCRIPTS && (w.scripts || []).length ? `<span class="tag-script">${L('대본')}</span>` : '') + (w.hidden ? `<span class="tag-hidden">${L("숨김")}</span>` : '') + (pendingTest(w) ? `<span class="dot-pending" title="${L("노션 반영 대기")}"></span>` : '');
 const starsHtml = (w) => (w.rating ? `<span class="stars-sm" aria-label="${L('별점')} ${w.rating}">${'★'.repeat(w.rating)}</span>` : '');
 const starNum = (w) => (w.rating ? `<span class="stars-num" aria-label="${L('별점')} ${w.rating}">★ ${w.rating}</span>` : '');
 const listeningPill = (w) => (w.status === '청취 중' ? `<span class="pill-now">${L('듣는 중')}</span>` : '');
@@ -1356,6 +1359,7 @@ function renderDetail() {
           : `<button type="button" class="ghost-btn card-make" data-act="card">${L("리뷰카드 만들기 ↗")}</button><span class="hint">${L("감상과 작품 정보가 카드에 자동으로 들어가요")}</span>`}
       </div>
     </section>
+    ${window.VBScripts ? VBScripts.section(w) : ''}
     <section>
       <div class="sec-head"><h2>${L("작품 소개")}</h2>
         ${hasT || hasP ? `<div class="tabs">${hasT ? `<button type="button" data-intro="translation" class="${mode === 'translation' ? 'on' : ''}">${L("번역")}</button>` : ''}${hasP ? `<button type="button" data-intro="promo" class="${mode === 'promo' ? 'on' : ''}">${L("원문")}</button>` : ''}${hasT && hasP ? `<button type="button" data-intro="side" class="${mode === 'side' ? 'on' : ''}">${L("나란히")}</button>` : ''}</div>` : ''}
