@@ -69,8 +69,12 @@
 .sc-lab { position: sticky; top: 0; left: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; color: var(--sc-acc); background: var(--sc-bar); border-bottom: 1px solid color-mix(in srgb, var(--sc-ink) 12%, transparent); }
 .sc-lab select { min-width: 0; flex: 1; font-size: 12px; border: 1px solid color-mix(in srgb, var(--sc-ink) 18%, transparent); border-radius: 6px; background: var(--sc-bg); color: var(--sc-ink); padding: 3px 6px; }
 .sc-lab span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--sc-mute); }
-.sc-txt { max-width: 40em; margin: 0 auto; padding: 20px clamp(14px, 4vw, 36px) 40vh; font-size: var(--sc-fs, 17px); line-height: var(--sc-lh, 1.9); overflow-wrap: anywhere; font-family: "Noto Serif JP", "Noto Serif KR", "Hiragino Mincho ProN", "Yu Mincho", "AppleMyungjo", serif; }
-.sc-view[data-font=sans] .sc-txt { font-family: "Pretendard Variable", Pretendard, -apple-system, "Hiragino Sans", "Apple SD Gothic Neo", "Noto Sans JP", sans-serif; }
+.sc-txt { max-width: 40em; margin: 0 auto; padding: 20px clamp(14px, 4vw, 36px) 40vh; font-size: var(--sc-fs, 17px); line-height: var(--sc-lh, 1.9); overflow-wrap: anywhere; }
+/* 글꼴: 테마(앱 디자인 글꼴) · 고딕 · 명조 · 강원. 폰에는 한국어 명조가 없어서 필요한 글꼴은 그때 불러와요. */
+.sc-view[data-font=theme] .sc-txt { font-family: var(--font, "Pretendard Variable", Pretendard, -apple-system, "Hiragino Sans", "Apple SD Gothic Neo", sans-serif); }
+.sc-view[data-font=sans] .sc-txt { font-family: "Pretendard Variable", Pretendard, "Noto Sans JP", -apple-system, "Hiragino Sans", "Apple SD Gothic Neo", sans-serif; }
+.sc-view[data-font=serif] .sc-txt { font-family: "Noto Serif KR", "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", "AppleMyungjo", serif; }
+.sc-view[data-font=gangwon] .sc-txt { font-family: "VB Gangwon", "Klee One", "Apple SD Gothic Neo", sans-serif; }
 .sc-txt p { margin: 0 0 1.1em; }
 .sc-txt p.np { margin: 0 0 .5em; }
 .sc-txt p.np > .ln:not(.ni) { display: inline-block; text-indent: 1em; }
@@ -409,7 +413,9 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !V) refreshResume(true); });
 
   /* ---------- 대본 뷰어 ---------- */
-  const view = { fs: 17, layout: 'ab', sync: true, bg: '', font: 'serif', lh: 'n', crop: true, wake: true, ...ls.get('voicebox.scriptView', {}) };
+  const view = { fs: 17, layout: 'ab', sync: true, bg: '', font: 'theme', lh: 'n', crop: true, wake: true, ...ls.get('voicebox.scriptView', {}) };
+  // 2.4.1: 예전 기본값(명조)은 '테마'로 바꿔요. 직접 고른 고딕은 그대로 둬요.
+  if (!view.fv) { if (view.font === 'serif') view.font = 'theme'; view.fv = 1; }
   const keep = () => ls.set('voicebox.scriptView', view);
   let V = null; // 지금 펼친 작품과 상태
   let dlg;
@@ -444,9 +450,23 @@
   const panes = () => [...dlg.querySelectorAll('.sc-pane')];
   const pane = (k) => dlg.querySelector(`.sc-pane[data-k="${k}"]`);
   const shown = (p) => !!p.offsetParent;
+  // 고른 글꼴에 필요한 웹 글꼴을 한 번만 불러와요. (폰 앱은 한 번 받으면 저장해 두고 인터넷 없이도 써요)
+  const FONT_CSS = {
+    serif: 'https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;600&family=Noto+Serif+KR:wght@400;600&display=swap',
+    sans: 'https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;600&display=swap',
+    gangwon: 'https://fonts.googleapis.com/css2?family=Klee+One:wght@600&display=swap',
+  };
+  function loadFont(f) {
+    if (f === 'theme') { if (typeof loadStyleFonts === 'function') loadStyleFonts(S.style); return; }
+    const href = FONT_CSS[f];
+    if (!href || document.querySelector(`link[data-sc-font="${f}"]`)) return;
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.dataset.scFont = f;
+    document.head.appendChild(l);
+  }
   function applyView() {
     dlg.dataset.bg = view.bg || '';
     dlg.dataset.font = view.font;
+    loadFont(view.font);
     dlg.style.setProperty('--sc-fs', view.fs + 'px');
     dlg.style.setProperty('--sc-lh', view.lh === 'w' ? '2.3' : '1.9');
   }
@@ -748,7 +768,7 @@
     el.innerHTML = `
       <div class="row"><span>${L('글자 크기')}</span><div class="seg"><button type="button" data-v="fs-" aria-label="${L('작게')}">가−</button></div><span class="fsn">${view.fs}</span><div class="seg"><button type="button" data-v="fs+" aria-label="${L('크게')}">가+</button></div></div>
       <div class="row"><span>${L('배경')}</span>${seg('bg', [['', L('기본')], ['paper', L('종이')], ['night', L('밤')]])}</div>
-      <div class="row"><span>${L('글꼴')}</span>${seg('font', [['serif', L('명조')], ['sans', L('고딕')]])}</div>
+      <div class="row"><span>${L('글꼴')}</span>${seg('font', [['theme', L('테마')], ['sans', L('고딕')], ['serif', L('명조')], ['gangwon', L('강원')]])}</div>
       <div class="row"><span>${L('줄 간격')}</span>${seg('lh', [['n', L('보통')], ['w', L('넓게')]])}</div>
       <div class="row"><span>${L('함께 스크롤')}</span>${seg('sync', [[true, L('켜기')], [false, L('끄기')]])}</div>
       <div class="row"><span>${L('PDF 여백 자르기')}</span>${seg('crop', [[true, L('켜기')], [false, L('끄기')]])}</div>
