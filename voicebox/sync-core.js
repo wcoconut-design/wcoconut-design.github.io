@@ -92,3 +92,24 @@ export function phonePath(src) {
   for (let i = 0; i < src.length; i++) { const c = src.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b ^ c, 0x85ebca6b) >>> 0; }
   return `images/x/${a.toString(16).padStart(8, '0')}${b.toString(16).padStart(8, '0')}`;
 }
+
+// 대본 읽던 위치 (개인판): 작품 기록과 따로 파일 하나(images/_vbpos/pos.json)로 주고받아요.
+// 작품마다 더 최근에 읽은 쪽(at)을 남겨요. 작품 기록을 바꾸지 않아서 다른 수정과 부딪히지 않아요.
+export const POS_PATH = 'images/_vbpos/pos.json';
+export function mergePos(a = {}, b = {}) {
+  const out = { ...a };
+  for (const [id, v] of Object.entries(b || {})) if (v && (!out[id] || (v.at || '') > (out[id].at || ''))) out[id] = v;
+  return out;
+}
+export async function syncPositions({ url, key, fetch, get, set }) {
+  const base = url.replace(/\/+$/, '');
+  const local = (await get()) || {};
+  const r = await fetch(base + '/files?path=' + encodeURIComponent(POS_PATH), { headers: { 'X-VB-Key': key } });
+  const remote = r.ok ? await r.json().catch(() => ({})) : {};
+  const merged = mergePos(local, remote);
+  if (JSON.stringify(merged) !== JSON.stringify(local)) await set(merged);
+  if (JSON.stringify(merged) !== JSON.stringify(remote)) {
+    await fetch(base + '/files?path=' + encodeURIComponent(POS_PATH), { method: 'PUT', headers: { 'X-VB-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(merged) });
+  }
+  return Object.keys(merged).length;
+}

@@ -4,7 +4,7 @@
 // 기록은 이 기기 안에만 있어요. 다른 기기로 옮길 때는 '복원용 백업(JSON)'을 쓰세요.
 import { normalizeWork, guessWorkType, renameInList, groupHistory } from './model.js';
 import { toCsv, toXlsx, reviewsHtml } from './export-core.js';
-import { syncOnce, decide, phonePath } from './sync-core.js';
+import { syncOnce, decide, phonePath, syncPositions } from './sync-core.js';
 import { fetchInfo } from './info.js';
 
 const BASE = new URL('./', import.meta.url);
@@ -225,6 +225,8 @@ async function runSync(manual = false, opts = {}) {
       readFile: async (p) => { const r = await cache.match(imgKey(p)); return r ? { body: await r.blob(), type: r.headers.get('Content-Type') } : null; },
       writeFile: (p, blob) => cache.put(imgKey(p), new Response(blob, { headers: { 'Content-Type': blob.type || 'image/png' } })),
     });
+    // 대본 읽던 위치도 맞춰요 (개인판).
+    try { await syncPositions({ url: cfg.url, key: cfg.key, fetch: realFetch, get: async () => (await kvGet('scriptPos')) || {}, set: (v) => kvSet('scriptPos', v) }); } catch {}
     // 아이맥에서만 열리던 표지(노션·http)를 받아서 이 기기에 보관해요.
     let covers = 0;
     for (const w of works) for (const src of (w.images || []).slice(0, 3)) {
@@ -343,6 +345,16 @@ async function handle(method, path, url, body) {
     if (!h) throw new ApiError('이력을 찾지 못했어요.', 404);
     const keys = Object.keys(h.data).filter((k) => k in normalizeWork({}) && !['id', 'notionPageId', 'createdAt', 'updatedAt'].includes(k));
     return fullItem(update(id, Object.fromEntries(keys.map((k) => [k, h.data[k]])), '이력에서 되돌림'));
+  }
+  if (path === 'script-pos' && (method === 'GET' || method === 'POST')) {
+    const all = (await kvGet('scriptPos')) || {};
+    if (method === 'POST') {
+      const b = JSON.parse(body || '{}');
+      const items = b.items && typeof b.items === 'object' ? b.items : b.id ? { [b.id]: b.pos } : {};
+      for (const [id, v] of Object.entries(items)) if (v && typeof v === 'object') all[id] = { a: +v.a || 0, b: +v.b || 0, ia: +v.ia || 0, ib: +v.ib || 0, at: String(v.at || new Date().toISOString()) };
+      await kvSet('scriptPos', all);
+    }
+    return all;
   }
   if (method === 'POST' && path === 'script-upload') return await saveScript(url.searchParams.get('work'), body);
   if (method === 'POST' && path === 'upload') return { src: await saveUpload(url.searchParams.get('work'), body) };

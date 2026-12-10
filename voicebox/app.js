@@ -689,7 +689,7 @@ function renderHome() {
   const kpi = (key, label, value) => `<button type="button" class="hm-kpi" data-home="${key}"><span>${label}</span><b>${value}</b></button>`;
   const month = `<section class="hm-sec"><div class="hm-h"><h2>${L('이번 달')}</h2></div><div class="hm-kpis">
     ${kpi('spend', L('지출'), (CUR_SIGN[cur] || '') + spend.toLocaleString())}${kpi('recent', L('새로 산'), monthBuys.length.toLocaleString())}${kpi('listened', L('들음'), listened.toLocaleString())}</div></section>`;
-  el.innerHTML = head + backupCardHtml() + shelf + pick + review + month;
+  el.innerHTML = head + backupCardHtml() + (window.VBScripts ? VBScripts.homeCard() : '') + shelf + pick + review + month;
 }
 // 폰: 기록이 이 기기에만 있으니, 백업한 지 30일이 지나면 홈에 한 줄 알려요. ('나중에'는 7일 뒤 다시)
 function backupCardHtml() {
