@@ -106,12 +106,16 @@ export function normalizeWork(w = {}) {
       type: x?.type === 'text' ? 'text' : 'pdf',
       name: str(x?.name).slice(0, 200),
       size: Number(x?.size) || 0,
+      cat: x?.cat === 'extra' ? 'extra' : 'script', // 대본 · 부록(SS·특전·후기 등)
+      title: str(x?.title).slice(0, 100), // 묶음 제목 (종류와 제목이 같은 원문·번역이 한 묶음)
+      asScript: x?.cat === 'extra' && !!x?.asScript, // 부록을 대본처럼(화자 표시) 보기
     })).filter((x) => /^images\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+$/.test(x.src)),
     // 명대사 (개인판 대본 뷰어에서 길게 눌러 담은 줄). 노션에는 보내지 않아요.
     quotes: (Array.isArray(w.quotes) ? w.quotes : []).map((q) => ({
       text: String(q?.text || '').trim().slice(0, 1000),
       kind: q?.kind === 'a' ? 'a' : 'b',
       at: str(q?.at),
+      from: str(q?.from).slice(0, 120), // 어느 대본·부록에서 담았는지
     })).filter((q) => q.text).slice(0, 300),
     status: ['미청취', '청취 중', '청취 완료'].includes(str(w.status)) ? str(w.status) : '',
     rating: rating >= 1 && rating <= 5 ? rating : 0,

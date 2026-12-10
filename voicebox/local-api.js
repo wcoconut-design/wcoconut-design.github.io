@@ -351,7 +351,7 @@ async function handle(method, path, url, body) {
     if (method === 'POST') {
       const b = JSON.parse(body || '{}');
       const items = b.items && typeof b.items === 'object' ? b.items : b.id ? { [b.id]: b.pos } : {};
-      for (const [id, v] of Object.entries(items)) if (v && typeof v === 'object') all[id] = { a: +v.a || 0, b: +v.b || 0, ia: +v.ia || 0, ib: +v.ib || 0, at: String(v.at || new Date().toISOString()) };
+      for (const [id, v] of Object.entries(items)) if (v && typeof v === 'object') all[id] = { a: +v.a || 0, b: +v.b || 0, ia: +v.ia || 0, ib: +v.ib || 0, at: String(v.at || new Date().toISOString()), ...(v.g ? { g: String(v.g).slice(0, 16) } : {}) };
       await kvSet('scriptPos', all);
     }
     return all;

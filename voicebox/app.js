@@ -224,7 +224,7 @@ const NAV = [
   ['hidden', '숨긴 작품', (w) => w.hidden],
 ];
 // 개인판(PC 로컬판·개인용 폰 앱): 대본을 붙인 작품 모아보기
-if (window.VB_SCRIPTS) NAV.splice(NAV.length - 1, 0, ['scripts', '대본 있는 작품', (w) => (w.scripts || []).length > 0]);
+if (window.VB_SCRIPTS) NAV.splice(NAV.length - 1, 0, ['scripts', '대본·부록 있는 작품', (w) => (w.scripts || []).length > 0]);
 // 메뉴 이름 영어 버전 (설정 → 보기 → 메뉴 이름)
 const MENU_EN = {
   all: 'All Works', played: 'Listened', unplayed: 'Not Yet', fav: 'Favorites', reviewed: 'Reviewed',
@@ -232,7 +232,7 @@ const MENU_EN = {
   'g-library': 'LIBRARY', 'g-notion': 'NOTION', 'g-folders': 'FOLDERS', 'new-folder': '+ New',
   settings: 'Settings', 'tab-list': 'List', 'tab-search': 'Search', 'tab-menu': 'Library', 'tab-settings': 'Settings',
   'pending-title': 'Pending Sync', 'stats-title': 'Stats', 'add': '+ Add',
-  'tab-home': 'Home', 'tab-stats': 'Stats', scripts: 'With Scripts',
+  'tab-home': 'Home', 'tab-stats': 'Stats', scripts: 'With Scripts & Extras',
 };
 const MENU_JA = {
   all: 'すべての作品', played: '聴いた作品', unplayed: '未聴の作品', fav: 'お気に入り', reviewed: '感想あり',
@@ -240,7 +240,7 @@ const MENU_JA = {
   'g-library': 'ライブラリ', 'g-notion': 'Notion', 'g-folders': 'フォルダ', 'new-folder': '+ 新規',
   settings: '設定', 'tab-list': 'リスト', 'tab-search': '検索', 'tab-menu': 'ライブラリ', 'tab-settings': '設定',
   'pending-title': 'Notion反映待ち', 'stats-title': '統計', 'add': '+ 作品を追加',
-  'tab-home': 'ホーム', 'tab-stats': '統計', scripts: '台本あり',
+  'tab-home': 'ホーム', 'tab-stats': '統計', scripts: '台本・付録あり',
 };
 const MENU_KO = {
   toreview: '감상 쓸 작품',
@@ -533,7 +533,7 @@ document.addEventListener('error', (e) => {
 }, true);
 
 const rowAttrs = (w, cls) => `class="row ${cls}${S.selected === w.id ? ' on' : ''}${w.hidden ? ' is-hidden' : ''}${S.selectMode && S.picked.has(w.id) ? ' picked' : ''}" role="listitem" tabindex="0" data-id="${esc(w.id)}"`;
-const marks = (w) => (w.format === 'cd' ? '<span class="tag-cd">CD</span>' : '') + (window.VB_SCRIPTS && (w.scripts || []).length ? `<span class="tag-script">${L('대본')}</span>` : '') + (w.hidden ? `<span class="tag-hidden">${L("숨김")}</span>` : '') + (pendingTest(w) ? `<span class="dot-pending" title="${L("노션 반영 대기")}"></span>` : '');
+const marks = (w) => (w.format === 'cd' ? '<span class="tag-cd">CD</span>' : '') + (window.VB_SCRIPTS ? ((w.scripts || []).some((x) => x.cat !== 'extra') ? `<span class="tag-script">${L('대본')}</span>` : '') + ((w.scripts || []).some((x) => x.cat === 'extra') ? `<span class="tag-script">${L('부록')}</span>` : '') : '') + (w.hidden ? `<span class="tag-hidden">${L("숨김")}</span>` : '') + (pendingTest(w) ? `<span class="dot-pending" title="${L("노션 반영 대기")}"></span>` : '');
 const starsHtml = (w) => (w.rating ? `<span class="stars-sm" aria-label="${L('별점')} ${w.rating}">${'★'.repeat(w.rating)}</span>` : '');
 const starNum = (w) => (w.rating ? `<span class="stars-num" aria-label="${L('별점')} ${w.rating}">★ ${w.rating}</span>` : '');
 const listeningPill = (w) => (w.status === '청취 중' ? `<span class="pill-now">${L('듣는 중')}</span>` : '');

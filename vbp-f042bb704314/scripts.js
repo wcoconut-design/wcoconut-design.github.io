@@ -30,7 +30,7 @@
 .sc-qt { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sc-qa { display: flex; gap: 12px; justify-content: flex-end; margin-top: 4px; font-size: 12px; }
 .tag-script { font-size: 10px; font-weight: 700; color: var(--accent); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
-.sc-resume { display: grid; gap: 8px; }
+.sc-resume { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .sc-resume button { display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); }
 .sc-resume .tx { flex: 1; min-width: 0; }
 .sc-resume .t { display: block; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -72,6 +72,36 @@
 .sc-txt { max-width: 40em; margin: 0 auto; padding: 20px clamp(14px, 4vw, 36px) 40vh; font-size: var(--sc-fs, 17px); line-height: var(--sc-lh, 1.9); overflow-wrap: anywhere; font-family: "Noto Serif JP", "Noto Serif KR", "Hiragino Mincho ProN", "Yu Mincho", "AppleMyungjo", serif; }
 .sc-view[data-font=sans] .sc-txt { font-family: "Pretendard Variable", Pretendard, -apple-system, "Hiragino Sans", "Apple SD Gothic Neo", "Noto Sans JP", sans-serif; }
 .sc-txt p { margin: 0 0 1.1em; }
+.sc-txt p.np { margin: 0 0 .5em; }
+.sc-txt p.np > .ln:not(.ni) { display: inline-block; text-indent: 1em; }
+.sc-tabs { flex-basis: 100%; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-top: 2px; }
+.sc-tabs[hidden] { display: none; }
+.sc-tabs::-webkit-scrollbar { display: none; }
+.sc-tabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--sc-ink) 18%, transparent); background: transparent; color: var(--sc-mute); font-size: 13px; max-width: 70vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-tabs button[aria-selected=true] { border-color: var(--sc-acc); color: var(--sc-ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--sc-acc); }
+.sc-tabs .sc-k { font-size: 10px; padding: 1px 6px; }
+.sc-k.extra { background: #B5624A; }
+.sc-groups { display: grid; gap: 8px; margin: 0 0 10px; }
+.sc-g { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.sc-gt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sc-gt b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-gt small { font-size: 12px; color: var(--muted); }
+.sc-open { height: 34px; padding: 0 14px; }
+.sc-edit { width: 36px; justify-content: center; padding: 0; }
+.sc-qf { margin-right: auto; color: var(--muted); }
+.sc-form { display: grid; gap: 12px; }
+.sc-form .seg { margin: 0; }
+.sc-fr { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.sc-fr > span { flex: none; width: 5.5em; color: var(--muted); }
+.sc-fr input { flex: 1; min-width: 0; height: 38px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); padding: 0 10px; font-size: 16px; }
+.sc-fr .seg { flex: 1; }
+.sc-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.sc-files { display: grid; gap: 6px; }
+.sc-fl { display: flex; align-items: center; gap: 8px; }
+.sc-fl input { flex: 1; min-width: 0; height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); padding: 0 10px; font-size: 16px; }
+#scAdd textarea, #scEdit textarea { width: 100%; min-height: 180px; resize: vertical; font: inherit; line-height: 1.7; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+#scAdd input[type=file] { width: 100%; }
+#scAdd .sc-hint, #scEdit .sc-hint { font-size: 12px; color: var(--muted); margin: 0; }
 .sc-txt .ln { border-radius: 4px; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: background .2s; }
 .sc-txt .ln.q { background: color-mix(in srgb, var(--sc-acc) 22%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--sc-acc) 22%, transparent); }
 .sc-txt .ln.press { background: color-mix(in srgb, var(--sc-acc) 12%, transparent); }
@@ -151,22 +181,49 @@
     }
     return POS;
   }
-  function putPos(id, pos) {
+  // 한 번에 하나씩 보내요 (폰은 저장소를 읽고 쓰는 사이에 다른 요청이 끼면 앞의 것이 사라질 수 있어요).
+  let posChain = Promise.resolve();
+  function putPos(items) {
     POS = POS || {};
-    POS[id] = { ...pos, at: new Date().toISOString() };
-    api('api/script-pos', { body: { id, pos: POS[id] } }).catch(() => {});
+    const at = new Date().toISOString();
+    for (const [k, v] of Object.entries(items)) POS[k] = items[k] = { ...v, at };
+    posChain = posChain.then(() => api('api/script-pos', { body: { items } })).catch(() => {});
   }
 
-  /* ---------- 상세 화면의 '대본' 칸 ---------- */
+  /* ---------- 대본·부록 묶음 ---------- */
+  // 파일마다 종류(cat: 대본 'script' / 부록 'extra')와 제목(title)이 있어요. 종류와 제목이 같은 원문·번역이 한 묶음이에요.
+  const CAT = { script: '대본', extra: '부록' };
+  const catOf = (x) => (x?.cat === 'extra' ? 'extra' : 'script');
+  const gidOf = (cat, title) => { let h = 0x811c9dc5; for (const c of cat + '|' + title) h = Math.imul(h ^ c.codePointAt(0), 0x01000193) >>> 0; return h.toString(16).padStart(8, '0'); };
+  function groupsOf(w) {
+    const map = new Map();
+    (w.scripts || []).forEach((x, i) => {
+      const cat = catOf(x), title = x.title || '', gid = gidOf(cat, title);
+      if (!map.has(gid)) map.set(gid, { gid, cat, title, asScript: false, files: { a: [], b: [] }, idx: [] });
+      const g = map.get(gid);
+      g.files[x.kind].push(x); g.idx.push(i);
+      if (x.asScript) g.asScript = true;
+    });
+    return [...map.values()].sort((a, b) => (a.cat === b.cat ? 0 : a.cat === 'script' ? -1 : 1));
+  }
+  const groupLabel = (g) => L(CAT[g.cat]) + (g.title ? ' ' + g.title : '');
+  const groupDesc = (g) => ['a', 'b'].filter((k) => g.files[k].length).map((k) => kindLabel(k) + (g.files[k].some((f) => f.type === 'pdf') ? ' PDF' : '') + (g.files[k].length > 1 ? ` ${g.files[k].length}` : '')).join(' · ');
+
+  /* ---------- 상세 화면의 '대본·부록' 칸 ---------- */
   function section(w) {
-    const list = w.scripts || [];
+    const gs = groupsOf(w);
     const qs = w.quotes || [];
     return `<section class="sc-card">
-      <div class="sec-head"><h2>${L('대본')}</h2>${list.length ? `<button type="button" class="primary-btn" data-sact="open">${L('대본 펴기')}</button>` : ''}</div>
-      ${list.length ? `<ul class="sc-list">${list.map((x, i) => `<li><span class="sc-k ${x.kind}">${kindLabel(x.kind)}</span><span class="sc-n">${esc(niceName(x.name) || (x.type === 'pdf' ? 'PDF' : L('텍스트')))}</span><span class="sc-sz">${x.size ? size(x.size) : ''}</span><button type="button" class="link-btn danger-link" data-sact="del" data-i="${i}">${L('빼기')}</button></li>`).join('')}</ul>`
+      <div class="sec-head"><h2>${L('대본·부록')}</h2></div>
+      ${gs.length ? `<div class="sc-groups">${gs.map((g) => `<div class="sc-g">
+          <span class="sc-k ${g.cat}">${L(CAT[g.cat])}</span>
+          <span class="sc-gt">${g.title ? `<b>${esc(g.title)}</b>` : ''}<small>${esc(groupDesc(g))}</small></span>
+          <button type="button" class="primary-btn sc-open" data-sact="open" data-g="${g.gid}">${L('펴기')}</button>
+          <button type="button" class="ghost-btn sc-edit" data-sact="edit" data-g="${g.gid}" aria-label="${L('고치기')}" title="${L('고치기')}">✎</button>
+        </div>`).join('')}</div>`
         : `<p class="sc-empty">${L('원문 PDF와 번역을 붙여 두면 들으면서 나란히 볼 수 있어요.')}</p>`}
-      <div class="sc-add"><button type="button" class="ghost-btn" data-sact="add" data-k="a">${L('+ 원문')}</button><button type="button" class="ghost-btn" data-sact="add" data-k="b">${L('+ 번역')}</button></div>
-      ${qs.length ? `<div class="sc-qh">${L('명대사')} ${qs.length}</div><ul class="sc-quotes">${qs.map((q, i) => `<li><span class="sc-qt">${esc(q.text)}</span><span class="sc-qa"><button type="button" class="link-btn" data-sact="qrev" data-i="${i}">${L('감상에 넣기')}</button><button type="button" class="link-btn danger-link" data-sact="qdel" data-i="${i}">${L('빼기')}</button></span></li>`).join('')}</ul>` : ''}
+      <div class="sc-add"><button type="button" class="ghost-btn" data-sact="add">${L('+ 대본·부록 붙이기')}</button></div>
+      ${qs.length ? `<div class="sc-qh">${L('명대사')} ${qs.length}</div><ul class="sc-quotes">${qs.map((q, i) => `<li><span class="sc-qt">${esc(q.text)}</span><span class="sc-qa">${q.from ? `<small class="sc-qf">${esc(q.from)}</small>` : ''}<button type="button" class="link-btn" data-sact="qrev" data-i="${i}">${L('감상에 넣기')}</button><button type="button" class="link-btn danger-link" data-sact="qdel" data-i="${i}">${L('빼기')}</button></span></li>`).join('')}</ul>` : ''}
     </section>`;
   }
   // 실수로 지우지 않게 한 번 더 눌러야 빠져요.
@@ -181,14 +238,9 @@
     if (!b || !S.detail) return;
     const w = S.detail;
     const act = b.dataset.sact;
-    if (act === 'open') return openViewer(w);
-    if (act === 'add') return openAdd(w, b.dataset.k);
-    if (act === 'del') {
-      // 파일은 '쓰지 않는 이미지 정리'에서 지워져요.
-      if (!twoStep(b, L('빼기'))) return;
-      const list = [...(w.scripts || [])]; list.splice(+b.dataset.i, 1);
-      await save(w.id, { scripts: list });
-    }
+    if (act === 'open') return openViewer(w, b.dataset.g);
+    if (act === 'add') return openAdd(w, {});
+    if (act === 'edit') return openEdit(w, b.dataset.g);
     if (act === 'qdel') {
       if (!twoStep(b, L('빼기'))) return;
       const qs = [...(w.quotes || [])]; qs.splice(+b.dataset.i, 1);
@@ -205,50 +257,103 @@
       if (await save(w.id, { review: next })) toast(L('감상에 넣었어요. 리뷰카드에도 같이 들어가요.'));
     }
   });
+  const dialog = (id) => { let d = document.getElementById(id); if (!d) { d = document.createElement('dialog'); d.id = id; d.className = 'modal'; document.body.appendChild(d); } return d; };
+  const segHtml = (key, cur, opts) => `<div class="seg" role="group">${opts.map(([v, t]) => `<button type="button" data-${key}="${v}" class="${cur === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
 
-  /* ---------- 대본 붙이기 ---------- */
-  function openAdd(w, kind) {
-    let dlg = document.getElementById('scAdd');
-    if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'scAdd'; dlg.className = 'modal'; document.body.appendChild(dlg); }
-    let mode = 'file';
+  /* ---------- 붙이기 ---------- */
+  // preset: { cat, title, kind } — ✎ 창에서 '+ 원문/번역'으로 왔을 때 채워 둬요.
+  function openAdd(w, preset) {
+    const dlg = dialog('scAdd');
+    const st = { cat: preset.cat || 'script', title: preset.title || '', kind: preset.kind || 'a', mode: 'file', text: '' };
+    const keepInputs = () => { const t = dlg.querySelector('#scTitle2'); if (t) st.title = t.value; const x = dlg.querySelector('#scText'); if (x) st.text = x.value; };
     const draw = () => {
-      dlg.innerHTML = `<form method="dialog"><div class="m-head"><h2>${L('{k} 붙이기', { k: kindLabel(kind) })}</h2><button type="button" class="close" data-close aria-label="${L('닫기')}">×</button></div>
-        <div class="m-body">
-          <div class="seg" role="group"><button type="button" data-m="file" class="${mode === 'file' ? 'on' : ''}">${L('파일 고르기')}</button><button type="button" data-m="paste" class="${mode === 'paste' ? 'on' : ''}">${L('붙여넣기·직접 쓰기')}</button></div>
-          ${mode === 'file'
+      dlg.innerHTML = `<form method="dialog"><div class="m-head"><h2>${L('대본·부록 붙이기')}</h2><button type="button" class="close" data-close aria-label="${L('닫기')}">×</button></div>
+        <div class="m-body sc-form">
+          <div class="sc-fr"><span>${L('종류')}</span>${segHtml('cat', st.cat, [['script', L('대본')], ['extra', L('부록')]])}</div>
+          <label class="sc-fr"><span>${L('제목')}</span><input id="scTitle2" value="${esc(st.title)}" placeholder="${L('선택 · 예: 本編, 二人の朝ごはん')}"></label>
+          <div class="sc-fr"><span>${L('원문/번역')}</span>${segHtml('kind', st.kind, [['a', L('원문')], ['b', L('번역')]])}</div>
+          ${segHtml('mode', st.mode, [['file', L('파일 고르기')], ['paste', L('붙여넣기·직접 쓰기')]])}
+          ${st.mode === 'file'
             ? `<input type="file" id="scFile" accept="application/pdf,text/plain,.pdf,.txt,.md" multiple><p class="sc-hint">${L('PDF나 텍스트 파일 (한 개 25MB까지). 여러 개를 한 번에 골라도 돼요.')}</p>`
-            : `<label class="field">${L('이름')}<input id="scName" value="${esc(kindLabel(kind))}"></label><textarea id="scText" placeholder="${L('빈 줄로 문단을 나눠요. 「이름: 대사」는 화자로, Track 1 같은 줄은 소제목으로 보여요.')}"></textarea>`}
+            : `<textarea id="scText" placeholder="${L('빈 줄로 문단을 나눠요. 「이름: 대사」는 화자로, Track 1 같은 줄은 소제목으로 보여요.')}">${esc(st.text)}</textarea>`}
           <p class="sc-hint" id="scMsg"></p>
         </div>
         <div class="m-foot"><span class="spacer"></span><button type="button" class="ghost-btn" data-close>${L('취소')}</button><button type="button" class="primary-btn" id="scSave">${L('붙이기')}</button></div></form>`;
-      dlg.querySelectorAll('[data-m]').forEach((x) => (x.onclick = () => { mode = x.dataset.m; draw(); }));
+      dlg.querySelectorAll('[data-cat],[data-kind],[data-mode]').forEach((x) => (x.onclick = () => { keepInputs(); for (const k of ['cat', 'kind', 'mode']) if (x.dataset[k]) st[k] = x.dataset[k]; draw(); }));
       dlg.querySelectorAll('[data-close]').forEach((x) => (x.onclick = () => dlg.close()));
       dlg.querySelector('#scSave').onclick = async (ev) => {
-        const btn = ev.currentTarget;
-        const msg = dlg.querySelector('#scMsg');
+        keepInputs();
+        const btn = ev.currentTarget, msg = dlg.querySelector('#scMsg');
+        const title = st.title.trim().slice(0, 100);
         const items = [];
-        if (mode === 'file') {
+        if (st.mode === 'file') {
           for (const f of dlg.querySelector('#scFile').files) {
             const pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
             items.push({ blob: pdf ? f : new Blob([await f.text()], { type: 'text/plain' }), type: pdf ? 'pdf' : 'text', name: niceName(f.name) });
           }
-        } else {
-          const t = dlg.querySelector('#scText').value;
-          if (t.trim()) items.push({ blob: new Blob([t], { type: 'text/plain' }), type: 'text', name: dlg.querySelector('#scName').value.trim() || kindLabel(kind) });
-        }
+        } else if (st.text.trim()) items.push({ blob: new Blob([st.text], { type: 'text/plain' }), type: 'text', name: (title || L(CAT[st.cat])) + ' ' + kindLabel(st.kind) });
         if (!items.length) { msg.textContent = L('붙일 내용이 없어요.'); return; }
         btn.disabled = true;
         try {
+          const cur = workOf(w.id) || w;
+          const asScript = groupsOf(cur).find((g) => g.gid === gidOf(st.cat, title))?.asScript || false;
           const added = [];
           for (const [i, it] of items.entries()) {
             msg.textContent = L('올리는 중… {n}/{t}', { n: i + 1, t: items.length });
             const r = await api('api/script-upload?work=' + encodeURIComponent(w.id), { body: it.blob, raw: true, type: it.blob.type });
-            added.push({ src: r.src, kind, type: it.type, name: it.name, size: r.size || it.blob.size });
+            added.push({ src: r.src, kind: st.kind, type: it.type, name: it.name, size: r.size || it.blob.size, cat: st.cat, title, asScript });
           }
           dlg.close();
-          await save(w.id, { scripts: [...(workOf(w.id)?.scripts || w.scripts || []), ...added] }, { quiet: false });
+          await save(w.id, { scripts: [...((workOf(w.id) || w).scripts || []), ...added] }, { quiet: false });
         } catch (err) { msg.textContent = err.message || String(err); btn.disabled = false; }
       };
+    };
+    draw();
+    dlg.showModal();
+  }
+
+  /* ---------- 고치기 (✎): 종류·제목·파일 이름·빼기 ---------- */
+  function openEdit(w, gid) {
+    const g = groupsOf(w).find((x) => x.gid === gid);
+    if (!g) return;
+    const dlg = dialog('scEdit');
+    const st = { cat: g.cat, title: g.title, asScript: g.asScript, files: g.idx.map((i) => ({ ...w.scripts[i], _i: i })) };
+    const keepInputs = () => {
+      const t = dlg.querySelector('#scTitle3'); if (t) st.title = t.value;
+      const c = dlg.querySelector('#scAsScript'); if (c) st.asScript = c.checked;
+      dlg.querySelectorAll('[data-fname]').forEach((x) => { const f = st.files.find((y) => y._i === +x.dataset.fname); if (f) f.name = x.value; });
+    };
+    const draw = () => {
+      dlg.innerHTML = `<form method="dialog"><div class="m-head"><h2>${L('고치기')}</h2><button type="button" class="close" data-close aria-label="${L('닫기')}">×</button></div>
+        <div class="m-body sc-form">
+          <div class="sc-fr"><span>${L('종류')}</span>${segHtml('cat', st.cat, [['script', L('대본')], ['extra', L('부록')]])}</div>
+          <label class="sc-fr"><span>${L('제목')}</span><input id="scTitle3" value="${esc(st.title)}" placeholder="${L('선택 · 예: 本編, 二人の朝ごはん')}"></label>
+          ${st.cat === 'extra' ? `<label class="sc-check"><input type="checkbox" id="scAsScript"${st.asScript ? ' checked' : ''}> ${L('대본처럼 보기 (이름: 말 을 화자로 표시)')}</label>` : ''}
+          <div class="sc-files">${st.files.length ? st.files.map((f) => `<div class="sc-fl"><span class="sc-k ${f.kind}">${kindLabel(f.kind)}</span><input data-fname="${f._i}" value="${esc(niceName(f.name))}" aria-label="${L('파일 이름')}"><button type="button" class="link-btn danger-link" data-fdel="${f._i}">${L('빼기')}</button></div>`).join('') : `<p class="sc-hint">${L('저장하면 이 묶음이 없어져요.')}</p>`}</div>
+          <div class="sc-add"><button type="button" class="ghost-btn" data-fadd="a">${L('+ 원문')}</button><button type="button" class="ghost-btn" data-fadd="b">${L('+ 번역')}</button></div>
+        </div>
+        <div class="m-foot"><span class="spacer"></span><button type="button" class="ghost-btn" data-close>${L('취소')}</button><button type="button" class="primary-btn" id="scEditSave">${L('저장')}</button></div></form>`;
+      dlg.querySelectorAll('[data-cat]').forEach((x) => (x.onclick = () => { keepInputs(); st.cat = x.dataset.cat; draw(); }));
+      dlg.querySelectorAll('[data-close]').forEach((x) => (x.onclick = () => dlg.close()));
+      dlg.querySelectorAll('[data-fdel]').forEach((x) => (x.onclick = () => { if (!twoStep(x, L('빼기'))) return; keepInputs(); st.files = st.files.filter((f) => f._i !== +x.dataset.fdel); draw(); }));
+      dlg.querySelectorAll('[data-fadd]').forEach((x) => (x.onclick = async () => { keepInputs(); const r = await apply(); if (r !== false) openAdd(workOf(w.id) || w, { cat: st.cat, title: st.title.trim(), kind: x.dataset.fadd }); }));
+      dlg.querySelector('#scEditSave').onclick = async () => { keepInputs(); if ((await apply()) !== false) toast(L('저장했어요.')); };
+    };
+    // 바뀐 내용을 작품에 저장해요. (파일은 '쓰지 않는 이미지 정리'에서 지워져요)
+    const apply = async () => {
+      const title = st.title.trim().slice(0, 100);
+      const kept = new Map(st.files.map((f) => [f._i, f]));
+      const cur = (workOf(w.id) || w).scripts || [];
+      const next = cur.flatMap((x, i) => {
+        if (!g.idx.includes(i)) return [x];
+        const f = kept.get(i);
+        if (!f) return [];
+        const { _i, ...rest } = f;
+        return [{ ...rest, name: String(f.name || '').trim() || rest.name, cat: st.cat, title, asScript: st.cat === 'extra' && !!st.asScript }];
+      });
+      dlg.close();
+      const r = await save(w.id, { scripts: next });
+      return r ? r : false;
     };
     draw();
     dlg.showModal();
@@ -258,6 +363,7 @@
   function recentReads(n) {
     if (!POS) return [];
     return Object.entries(POS)
+      .filter(([id]) => !id.includes('__'))
       .map(([id, p]) => ({ w: S.works.find((x) => x.id === id), p }))
       .filter((x) => x.w && (x.w.scripts || []).length && x.p.at && x.p.at > '1971')
       .sort((a, b) => b.p.at.localeCompare(a.p.at)).slice(0, n);
@@ -268,7 +374,9 @@
   };
   const resumeBtn = ({ w, p }) => {
     const pct = Math.round(Math.max(p.a || 0, p.b || 0) * 100);
-    return `<button type="button" data-sres="${esc(w.id)}"><span class="tx"><span class="t">${esc(displayTitle(w))}</span><span class="bar"><i style="width:${pct}%"></i></span></span><span class="s">${pct}% · ${ago(p.at)}</span></button>`;
+    const gs = groupsOf(w), g = gs.find((x) => x.gid === p.g);
+    const sub = gs.length > 1 && g ? ' · ' + groupLabel(g) : '';
+    return `<button type="button" data-sres="${esc(w.id)}"><span class="tx"><span class="t">${esc(displayTitle(w) + sub)}</span><span class="bar"><i style="width:${pct}%"></i></span></span><span class="s">${pct}% · ${ago(p.at)}</span></button>`;
   };
   const homeCard = () => '<div id="scHome"></div>';
   function fillHome() {
@@ -314,6 +422,7 @@
         <div class="sc-grp" role="group" aria-label="${L('보기')}"><button type="button" data-l="ab">${L('나란히')}</button><button type="button" data-l="a">${L('원문')}</button><button type="button" data-l="b">${L('번역')}</button></div>
         <button type="button" class="ghost-btn sc-ib" data-v="toc" aria-label="${L('목차')}" title="${L('목차')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
         <button type="button" class="ghost-btn sc-ib" data-v="opt" aria-label="${L('보기 설정')}" title="${L('보기 설정')}">Aa</button>
+        <div class="sc-tabs" id="scTabs" role="tablist" hidden></div>
       </div>
       <div class="sc-panes" id="scPanes"><div class="sc-pane" data-k="a"></div><div class="sc-pane" data-k="b"></div></div>
       <div class="sc-pop" id="scToc" hidden></div><div class="sc-pop" id="scOpt" hidden></div>`;
@@ -353,20 +462,43 @@
     const n = dlg.querySelector('.fsn'); if (n) n.textContent = view.fs;
   }
 
-  async function openViewer(w) {
+  // 묶음마다 읽던 위치: 작품 id 칸에는 마지막으로 읽은 묶음(g)과 위치, '작품id__묶음' 칸에는 묶음별 위치를 둬요.
+  const OLD_GID = gidOf('script', '');
+  function posFor(id, gid) {
+    const all = POS || {};
+    const m = all[id];
+    if (m && (m.g || OLD_GID) === gid) return m;
+    return all[id + '__' + gid] || {};
+  }
+  async function openViewer(w, gid) {
     if (!dlg) build();
-    const files = { a: (w.scripts || []).filter((x) => x.kind === 'a'), b: (w.scripts || []).filter((x) => x.kind === 'b') };
-    const pos = (await posAll())[w.id] || {};
-    V = { id: w.id, files, pick: { a: pos.ia ?? 0, b: pos.ib ?? 0 }, pos, quotes: () => workOf(w.id)?.quotes || w.quotes || [] };
-    for (const k of ['a', 'b']) if (V.pick[k] >= files[k].length) V.pick[k] = 0;
+    const groups = groupsOf(w);
+    if (!groups.length) return;
+    const last = (await posAll())[w.id] || {};
+    const g = groups.find((x) => x.gid === gid) || groups.find((x) => x.gid === (last.g || OLD_GID)) || groups[0];
+    V = { id: w.id, groups, quotes: () => workOf(w.id)?.quotes || w.quotes || [] };
     dlg.querySelector('#scTitle').textContent = displayTitle(w);
-    applyView();
-    setLayout(files.a.length && !files.b.length ? 'a' : !files.a.length && files.b.length ? 'b' : view.layout || 'ab');
+    const tabs = dlg.querySelector('#scTabs');
+    tabs.hidden = groups.length < 2;
+    tabs.innerHTML = groups.map((x) => `<button type="button" role="tab" data-gtab="${x.gid}"><span class="sc-k ${x.cat}">${L(CAT[x.cat])}</span>${x.title ? esc(x.title) : ''}</button>`).join('');
     if (!dlg.open) dlg.showModal();
     requestWake();
+    openGroup(g.gid);
+    if (!ls.get('voicebox.scriptHint', 0)) { ls.set('voicebox.scriptHint', 1); setTimeout(() => toast(L('화면을 한 번 탭하면 버튼이 숨어요. 줄을 길게 누르면 명대사로 담아요.')), 800); }
+  }
+  function openGroup(gid) {
+    if (V.g) savePos();
+    const g = V.groups.find((x) => x.gid === gid) || V.groups[0];
+    const pos = posFor(V.id, g.gid);
+    Object.assign(V, { seq: (V.seq || 0) + 1, g: g.gid, group: g, files: g.files, pos, pick: { a: pos.ia ?? 0, b: pos.ib ?? 0 } });
+    for (const k of ['a', 'b']) if (V.pick[k] >= g.files[k].length) V.pick[k] = 0;
+    dlg.querySelectorAll('[data-gtab]').forEach((b) => { const on = b.dataset.gtab === g.gid; b.setAttribute('aria-selected', String(on)); if (on) b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); });
+    dlg.dataset.novel = g.cat === 'extra' && !g.asScript ? '1' : '';
+    applyView();
+    setLayout(g.files.a.length && !g.files.b.length ? 'a' : !g.files.a.length && g.files.b.length ? 'b' : view.layout || 'ab');
+    closePops(); closeMenu();
     fill('a', pos.a || 0);
     fill('b', pos.b || 0);
-    if (!ls.get('voicebox.scriptHint', 0)) { ls.set('voicebox.scriptHint', 1); setTimeout(() => toast(L('화면을 한 번 탭하면 버튼이 숨어요. 줄을 길게 누르면 명대사로 담아요.')), 800); }
   }
 
   /* ---------- 글 대본 ---------- */
@@ -385,17 +517,20 @@
     || /^\s*(page|p\.)\s*\d{1,3}\s*$/i.test(l));
   function textHtml(t, kind) {
     const qs = new Set(V.quotes().filter((q) => q.kind === kind).map((q) => q.text));
+    const novel = V.group?.cat === 'extra' && !V.group.asScript;
     let n = 0;
     const line = (l) => {
       const i = n++;
       const q = qs.has(l.trim()) ? ' q' : '';
+      // 부록(소설식): 화자 색칠 없이 한 줄을 한 문단으로. 「」·（）·전각 공백으로 시작하는 줄은 들여 쓰지 않아요.
+      if (novel) return `<span class="ln${q}${/^[\s　]*[「『（(“"]/.test(l) || /^　/.test(l) ? ' ni' : ''}" data-i="${i}">${esc(l.replace(/^[ \t]+/, ''))}</span>`;
       if (/^\s*[（(][^）)]*[）)]\s*$/.test(l)) return `<span class="ln sd${q}" data-i="${i}">${esc(l)}</span>`;
       const m = l.match(/^\s*([^\s：:「『（(]{1,14})\s*(?:[：:]\s*|(?=[「『]))(.+)$/);
       return `<span class="ln${q}" data-i="${i}">${m ? `<span class="sp">${esc(m[1])}</span>${esc(m[2])}` : esc(l)}</span>`;
     };
     return t.replace(/\r/g, '').split(/\n\s*\n/).map((block) => {
       const out = []; let buf = [];
-      const flush = () => { if (buf.length) out.push('<p>' + buf.join('<br>') + '</p>'); buf = []; };
+      const flush = () => { if (buf.length) out.push(novel ? buf.map((x) => '<p class="np">' + x + '</p>').join('') : '<p>' + buf.join('<br>') + '</p>'); buf = []; };
       for (const l of block.split('\n')) {
         if (!l.trim()) continue;
         if (isHeading(l)) { flush(); const h = l.replace(/^\s*#+\s*/, '').replace(/^\s*[=＝─━-]{3,}\s*|\s*[=＝─━-]{3,}\s*$/g, ''); out.push(`<h3 data-k="${anchorKey(h)}">${esc(h)}</h3>`); }
@@ -408,7 +543,8 @@
 
   /* ---------- PDF 대본 ---------- */
   async function fill(k, ratio0) {
-    const p = pane(k), cur = V;
+    const p = pane(k), cur = V, seq = V.seq;
+    const stale = () => V !== cur || V.seq !== seq;
     const list = cur.files[k];
     p._io?.disconnect(); p._far?.disconnect();
     p._pdf = null;
@@ -421,7 +557,7 @@
     const m = msg(L('불러오는 중…'));
     try {
       const blob = await fileBlob(x.src);
-      if (V !== cur) return;
+      if (stale()) return;
       if (x.type === 'text') {
         const text = await blob.text();
         m.remove();
@@ -431,8 +567,8 @@
         const doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), cMapUrl: BASE + 'cmaps/', cMapPacked: true, standardFontDataUrl: BASE + 'standard_fonts/' }).promise;
         const pages = [];
         for (let i = 1; i <= doc.numPages; i++) { m.textContent = L('페이지 준비 중 {n}/{t}', { n: i, t: doc.numPages }); const pg = await doc.getPage(i); pages.push({ pg, vp: pg.getViewport({ scale: 1 }) }); }
-        const crop = view.crop ? await findCrop(pages, () => V !== cur) : FULL;
-        if (V !== cur) return;
+        const crop = view.crop ? await findCrop(pages, stale) : FULL;
+        if (stale()) return;
         m.remove();
         const box = document.createElement('div'); box.className = 'sc-pdf';
         box.innerHTML = pages.map((_, i) => `<div class="sc-pg" data-i="${i}"><i>${i + 1}</i></div>`).join('');
@@ -442,7 +578,7 @@
         p._io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && drawPage(e.target)), { root: p, rootMargin: '1200px 0px' });
         p._far = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) { e.target.querySelector('canvas')?.remove(); e.target._w = 0; } }), { root: p, rootMargin: '3600px 0px' });
         layoutPdf(p);
-        findTracks(p, pages, cur);
+        findTracks(p, pages, stale);
       }
       requestAnimationFrame(() => setTop(p, ratio0 * (p.scrollHeight - p.clientHeight)));
     } catch (e) { msg(L('열지 못했어요: ') + (e.message || e)); }
@@ -477,10 +613,10 @@
     return { x0, y0, w: x1 - x0, h: y1 - y0 };
   }
   // PDF 안의 'トラック1' 같은 글자를 찾아서 맞춰 넘길 표시로 써요. (트랙 번호가 3개 넘게 있는 쪽은 목차로 보고 건너뛰어요)
-  async function findTracks(p, pages, cur) {
+  async function findTracks(p, pages, stale) {
     const seen = new Set();
     for (let i = 0; i < pages.length; i++) {
-      if (V !== cur || !p._pdf) return;
+      if (stale() || !p._pdf) return;
       let tc;
       try { tc = await pages[i].pg.getTextContent(); } catch { continue; }
       let str = ''; const at = [];
@@ -580,9 +716,9 @@
     if (!V) return;
     const at = (k) => (shown(pane(k)) && pane(k).childElementCount > 1 ? +ratio(pane(k)).toFixed(4) : V.pos[k] || 0);
     const pos = { a: at('a'), b: at('b'), ia: V.pick.a, ib: V.pick.b };
-    if (['a', 'b', 'ia', 'ib'].every((k) => pos[k] === (V.pos[k] ?? 0))) return;
+    if (['a', 'b', 'ia', 'ib'].every((k) => pos[k] === (V.pos[k] ?? 0)) && (POS?.[V.id]?.g || OLD_GID) === V.g) return;
     V.pos = pos;
-    putPos(V.id, pos);
+    putPos({ [V.id + '__' + V.g]: pos, [V.id]: { ...pos, g: V.g } });
   }
   const jump = (p, top) => { p.scrollTop = Math.max(0, top - 8); };
 
@@ -643,6 +779,7 @@
     const v = b.dataset.v;
     if (b.closest('.sc-bar') && v !== 'toc' && v !== 'opt') closePops();
     if (b.dataset.l && b.closest('.sc-bar')) setLayout(b.dataset.l, true);
+    if (b.dataset.gtab && b.dataset.gtab !== V.g) openGroup(b.dataset.gtab);
     if (v === 'close') dlg.close();
     if (v === 'toc') { const t = dlg.querySelector('#scToc'); if (t.hidden) openToc(); else t.hidden = true; }
     if (v === 'opt') { const t = dlg.querySelector('#scOpt'); if (t.hidden) openOpt(); else t.hidden = true; }
@@ -719,7 +856,8 @@
     const kind = ln.closest('.sc-txt').dataset.kind, text = ln.textContent.trim();
     const qs = V.quotes();
     const i = qs.findIndex((q) => q.kind === kind && q.text === text);
-    const next = i >= 0 ? qs.filter((_, j) => j !== i) : [...qs, { text, kind, at: new Date().toISOString() }];
+    const from = (V.groups.length > 1 || V.group.title ? groupLabel(V.group) + ' · ' : '') + kindLabel(kind);
+    const next = i >= 0 ? qs.filter((_, j) => j !== i) : [...qs, { text, kind, at: new Date().toISOString(), from }];
     ln.classList.toggle('q', i < 0);
     const r = await save(V.id, { quotes: next });
     if (r) toast(i >= 0 ? L('명대사에서 뺐어요.') : L('명대사로 담았어요. 작품 상세에서 감상에 넣을 수 있어요.'));
