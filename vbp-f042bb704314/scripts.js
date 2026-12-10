@@ -10,6 +10,8 @@
     get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   };
+  // 아이폰 '파일' 앱에서 고르면 이름이 %E5%8F… 처럼 올 때가 있어서 원래 글자로 바꿔요.
+  const niceName = (n) => { n = String(n || ''); try { return /%[0-9A-F]{2}/i.test(n) ? decodeURIComponent(n) : n; } catch { return n; } };
   const size = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB');
 
   document.head.insertAdjacentHTML('beforeend', `<style>
@@ -17,7 +19,7 @@
 .sc-card li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
 .sc-k { flex: none; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: var(--accent); color: var(--on-accent); }
 .sc-k.b { background: none; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.sc-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-n { flex: 1; min-width: 0; overflow-wrap: anywhere; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sc-sz { flex: none; color: var(--muted); font-size: 12px; }
 .sc-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .sc-empty { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
@@ -27,7 +29,7 @@
 #scAdd .sc-hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
 #scAdd input[type=file] { width: 100%; }
 .sc-view { border: none; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; background: var(--bg); color: var(--text); }
-.sc-view[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.sc-view[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); overflow: hidden; }
 .sc-view::backdrop { background: var(--bg); }
 .sc-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: calc(8px + env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left)); border-bottom: 1px solid var(--line); background: var(--surface); }
 .sc-title { flex: 1 1 120px; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -36,13 +38,13 @@
 .sc-grp button + button { border-left: 1px solid var(--line); }
 .sc-grp button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .sc-sync { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; white-space: nowrap; color: var(--muted); }
-.sc-panes { display: flex; min-height: 0; }
+.sc-panes { display: flex; min-height: 0; min-width: 0; }
 .sc-pane { flex: 1 1 0; min-width: 0; overflow: auto; position: relative; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .sc-pane + .sc-pane { border-left: 1px solid var(--line); }
 .sc-panes[data-l=a] .sc-pane[data-k=b], .sc-panes[data-l=b] .sc-pane[data-k=a] { display: none; }
 .sc-lab { position: sticky; top: 0; left: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; color: var(--accent); background: var(--surface); border-bottom: 1px solid var(--line); }
 .sc-lab select { min-width: 0; flex: 1; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); padding: 3px 6px; }
-.sc-lab span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--muted); }
+.sc-lab span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--muted); }
 .sc-txt { max-width: 40em; margin: 0 auto; padding: 20px clamp(14px, 4vw, 36px) 40vh; font-size: var(--sc-fs, 17px); line-height: 1.9; overflow-wrap: anywhere; font-family: "Noto Serif JP", "Noto Serif KR", "Hiragino Mincho ProN", "Yu Mincho", serif; }
 .sc-txt p { margin: 0 0 1.1em; }
 .sc-txt .sp { color: var(--accent); font-weight: 700; margin-right: .4em; }
@@ -88,7 +90,7 @@
     const list = w.scripts || [];
     return `<section class="sc-card">
       <div class="sec-head"><h2>${L('대본')}</h2>${list.length ? `<button type="button" class="primary-btn" data-sact="open">${L('대본 펴기')}</button>` : ''}</div>
-      ${list.length ? `<ul class="sc-list">${list.map((x, i) => `<li><span class="sc-k ${x.kind}">${kindLabel(x.kind)}</span><span class="sc-n">${esc(x.name || (x.type === 'pdf' ? 'PDF' : L('텍스트')))}</span><span class="sc-sz">${x.size ? size(x.size) : ''}</span><button type="button" class="link-btn danger-link" data-sact="del" data-i="${i}">${L('빼기')}</button></li>`).join('')}</ul>`
+      ${list.length ? `<ul class="sc-list">${list.map((x, i) => `<li><span class="sc-k ${x.kind}">${kindLabel(x.kind)}</span><span class="sc-n">${esc(niceName(x.name) || (x.type === 'pdf' ? 'PDF' : L('텍스트')))}</span><span class="sc-sz">${x.size ? size(x.size) : ''}</span><button type="button" class="link-btn danger-link" data-sact="del" data-i="${i}">${L('빼기')}</button></li>`).join('')}</ul>`
         : `<p class="sc-empty">${L('원문 PDF와 번역을 붙여 두면 들으면서 나란히 볼 수 있어요.')}</p>`}
       <div class="sc-add"><button type="button" class="ghost-btn" data-sact="add" data-k="a">${L('+ 원문')}</button><button type="button" class="ghost-btn" data-sact="add" data-k="b">${L('+ 번역')}</button></div>
     </section>`;
@@ -133,7 +135,7 @@
         if (mode === 'file') {
           for (const f of dlg.querySelector('#scFile').files) {
             const pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
-            items.push({ blob: pdf ? f : new Blob([await f.text()], { type: 'text/plain' }), type: pdf ? 'pdf' : 'text', name: f.name });
+            items.push({ blob: pdf ? f : new Blob([await f.text()], { type: 'text/plain' }), type: pdf ? 'pdf' : 'text', name: niceName(f.name) });
           }
         } else {
           const t = dlg.querySelector('#scText').value;
@@ -221,7 +223,7 @@
 
   // 대본 글: 빈 줄로 문단, '이름: 대사' / '이름「대사」'는 화자, (지문)은 흐리게, Track 줄은 소제목
   function lineHtml(l) {
-    if (/^\s*(#+|track\s*\d+|トラック\s*\d+|트랙\s*\d+)/i.test(l) && l.trim().length < 50) return { h: `<h3>${esc(l.replace(/^\s*#+\s*/, ''))}</h3>` };
+    if ((/^\s*(#+|track\s*\d+|トラック\s*\d+|트랙\s*\d+)/i.test(l) || /^\s*[=＝─━-]{3,}.*[=＝─━-]{3,}\s*$/.test(l)) && l.trim().length < 50) return { h: `<h3>${esc(l.replace(/^\s*#+\s*/, '').replace(/^\s*[=＝─━-]{3,}\s*|\s*[=＝─━-]{3,}\s*$/g, ''))}</h3>` };
     if (/^\s*[（(][^）)]*[）)]\s*$/.test(l)) return `<span class="sd">${esc(l)}</span>`;
     const m = l.match(/^\s*([^\s：:「『（(]{1,14})\s*(?:[：:]\s*|(?=[「『]))(.+)$/);
     return m ? `<span class="sp">${esc(m[1])}</span>${esc(m[2])}` : esc(l);
@@ -241,8 +243,8 @@
     p._pdf = null;
     const x = list[cur.pick[k]]?.[0];
     p.innerHTML = `<div class="sc-lab">${kindLabel(k)}${list.length > 1
-      ? `<select data-pick="${k}" aria-label="${L('파일 고르기')}">${list.map(([f], i) => `<option value="${i}"${i === cur.pick[k] ? ' selected' : ''}>${esc(f.name || f.type)}</option>`).join('')}</select>`
-      : x ? `<span>${esc(x.name || '')}</span>` : ''}</div>`;
+      ? `<select data-pick="${k}" aria-label="${L('파일 고르기')}">${list.map(([f], i) => `<option value="${i}"${i === cur.pick[k] ? ' selected' : ''}>${esc(niceName(f.name) || f.type)}</option>`).join('')}</select>`
+      : x ? `<span>${esc(niceName(x.name))}</span>` : ''}</div>`;
     const msg = (t) => { let m = p.querySelector('.sc-msg'); if (!m) { m = document.createElement('div'); m.className = 'sc-msg'; p.appendChild(m); } m.textContent = t; return m; };
     if (!x) { msg(L('{k}이 아직 없어요. 상세 화면에서 붙일 수 있어요.', { k: kindLabel(k) })); return; }
     const m = msg(L('불러오는 중…'));
