@@ -396,6 +396,14 @@
     return new File([blob], 'cover', { type: blob.type || 'image/jpeg' });
   }
 
+  const defaultArtist = () => String(work?.actor || '').split(',').map((s) => s.trim()).filter(Boolean).join(', ');
+  // 카드에서 고친 제목·성우명은 바로 기억해요 (대표 카드로 저장하지 않아도 다음에 열면 그대로).
+  function rememberEdits() {
+    if (!work) return;
+    const ct = ($('inTitle')?.value || '').trim(), ca = ($('inArtist')?.value || '').trim();
+    const t0 = work.titleKo || work.title;
+    saveExtra({ cardTitle: ct && ct !== t0 ? ct : '', cardArtist: ca && ca !== defaultArtist() ? ca : '' });
+  }
   function readExtra() { try { return JSON.parse(localStorage.getItem(extraKey) || '{}'); } catch { return {}; } }
   function saveExtra(patch) { try { localStorage.setItem(extraKey, JSON.stringify({ ...readExtra(), ...patch })); } catch {} }
   function setQr(on) {
@@ -408,7 +416,8 @@
     document.title = MSG.page + ' - ' + (work.titleKo || work.title);
     const ex0 = readExtra();
     setInput('inTitle', ex0.cardTitle || work.titleKo || work.title);
-    setInput('inArtist', String(work.actor || '').split(',').map((s) => s.trim()).filter(Boolean).join(', '));
+    // 성우명: 카드에서 고친 이름이 있으면 그걸 써요 (제목처럼 작품마다 기억). 없으면 VOICE BOX 성우 정보 그대로.
+    setInput('inArtist', ex0.cardArtist || defaultArtist());
     setInput('inCircle', work.circle);
     setInput('inGenre', (work.tags || []).join(' · '));
     setInput('inReview', work.review);
@@ -486,9 +495,8 @@
       if (cardReview && cardReview !== (work.review || '').trim()) {
         if (confirm(MSG.reviewDiff)) patch.review = cardReview;
       }
-      const t0 = work.titleKo || work.title;
-      const ct = $('inTitle').value.trim();
-      saveExtra({ headline: $('inHeadline').value, eroRating: state.eroRating, ageRating: state.ageRating, progress: state.progress, cardTitle: ct && ct !== t0 ? ct : '' });
+      saveExtra({ headline: $('inHeadline').value, eroRating: state.eroRating, ageRating: state.ageRating, progress: state.progress });
+      rememberEdits();
       work = await api('api/works/' + encodeURIComponent(workId), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
       channel?.postMessage({ type: 'work', id: workId });
       showCurrent();
@@ -517,7 +525,7 @@
   function postText() {
     const title = ($('inTitle')?.value || work?.titleKo || work?.title || '').trim();
     const stars = work?.rating ? ' ' + '★'.repeat(work.rating) : '';
-    const actors = [...new Set(String(work?.actor || '').split(/[,、]/).map((a) => jaName(a)).filter(Boolean))];
+    const actors = [...new Set(String($('inArtist')?.value || work?.actor || '').split(/[,、/]/).map((a) => jaName(a)).filter(Boolean))];
     const tags = [work?.store, ...actors.slice(0, 3), 'Review'].map(tag).filter(Boolean);
     return [title + stars, actors.length ? 'CV ' + actors.join(' / ') : '', [...new Set(tags)].map((t) => '#' + t).join(' '), work?.url || ''].filter(Boolean).join('\n');
   }
@@ -681,7 +689,9 @@
     if (typeof origClose === 'function') window.closeImageEditor = function (...a) { hide(); return origClose.apply(this, a); };
   })();
 
-  $('vbRefill').onclick = () => { $('vbMenu').hidden = true; if (confirm(MSG.refillAsk)) fill().catch((e) => say(e.message)); };
+  // 다시 채우기: 카드에서 고쳐 둔 제목·성우명도 지우고 VOICE BOX 내용으로 되돌려요.
+  $('vbRefill').onclick = () => { $('vbMenu').hidden = true; if (confirm(MSG.refillAsk)) { saveExtra({ cardTitle: '', cardArtist: '' }); fill().catch((e) => say(e.message)); } };
+  for (const id of ['inTitle', 'inArtist']) $(id)?.addEventListener('input', () => { clearTimeout(rememberEdits.t); rememberEdits.t = setTimeout(rememberEdits, 400); });
 
   // 카드 메이커가 이전 작업을 불러온 뒤에 채웁니다.
   setTimeout(() => fill().catch((e) => say(e.message)), 50);
