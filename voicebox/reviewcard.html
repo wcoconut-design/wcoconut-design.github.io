@@ -342,6 +342,11 @@ input[type=range]:hover::-moz-range-thumb,input[type=range]:active::-moz-range-t
           <button class="rating-btn layout-btn" id="layoutPlayer" onclick="setCardLayout('player')"><svg class="layout-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"/><line x1="6" y1="9" x2="18" y2="9"/></svg><span id="layoutPlayerTxt">세로형 카드</span></button>
           <button class="rating-btn layout-btn" id="layoutClassic" onclick="setCardLayout('classic')"><svg class="layout-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><line x1="9" y1="6" x2="9" y2="18"/></svg><span id="layoutClassicTxt">가로형 카드</span></button>
         </div></div>
+        <div class="field full"><label id="lblLong">긴 리뷰</label><div class="rating-row" id="longRow">
+          <button class="rating-btn" id="longGrow" onclick="setLongMode('grow')">늘리기 9:16</button>
+          <button class="rating-btn" id="longInsta" onclick="setLongMode('insta')">인스타 4:5</button>
+          <button class="rating-btn" id="longSplit" onclick="setLongMode('split')">나누기</button>
+        </div><div class="hint" id="longHint" style="font-size:11px;opacity:.7;margin-top:4px">리뷰가 길면 카드를 이 비율까지 늘리고, 넘치면 다음 장으로 넘겨요. 나누기는 지금 크기 그대로 여러 장이에요.</div></div>
         <div class="field full"><label for="themeSelect" id="lblTheme">테마</label><select id="themeSelect"></select></div>
         <div class="field full"><label id="lblThumb">썸네일</label>
           <div class="thumb-row">
@@ -471,7 +476,7 @@ const I18N={
   ko:{
     title:"🎧 Voice Drama Review Card",
     sub:"플레이어 스타일 리뷰 카드 메이커",
-    layout:"카드 형태",layoutPlayer:"세로형 카드",layoutClassic:"가로형 카드",
+    layout:"카드 형태",layoutPlayer:"세로형 카드",layoutClassic:"가로형 카드",longLabel:"긴 리뷰",longGrow:"늘리기 9:16",longInsta:"인스타 4:5",longSplit:"나누기",longHint:"리뷰가 길면 카드를 이 비율까지 늘리고, 넘치면 다음 장으로 넘겨요. 나누기는 지금 크기 그대로 여러 장이에요.",
     classicTitleLbl:"작품명",classicCircleLbl:"서클명",classicCvLbl:"CV.",
     theme:"테마",
     thumb:"썸네일",
@@ -514,7 +519,7 @@ const I18N={
   ja:{
     title:"🎧 Voice Drama Review Card",
     sub:"プレイヤー風レビューカードメーカー",
-    layout:"カードの形",layoutPlayer:"縦型カード",layoutClassic:"横型カード",
+    layout:"カードの形",layoutPlayer:"縦型カード",layoutClassic:"横型カード",longLabel:"長いレビュー",longGrow:"伸ばす 9:16",longInsta:"インスタ 4:5",longSplit:"分ける",longHint:"レビューが長いとカードをこの比率まで伸ばし、あふれた分は次の画像へ。「分ける」は今のサイズのまま複数枚です。",
     classicTitleLbl:"作品名",classicCircleLbl:"サークル名",classicCvLbl:"CV.",
     theme:"テーマ",
     thumb:"サムネイル",
@@ -562,11 +567,12 @@ const THEME_MAP=Object.fromEntries(THEMES);
 // 밝은(어두운 글씨용) 테마 판정 — white 및 light:true 테마
 function isLightTheme(key){const t=THEME_MAP[key];return !!(t&&t.light);}
 const TEXT_COLORS=[{n:"자동",h:"auto"},{n:"순백",h:"#ffffff"},{n:"아이보리",h:"#faf8f0"},{n:"크림",h:"#fdf6e3"},{n:"연회색",h:"#d0d0d0"},{n:"실버",h:"#a8a8a8"},{n:"블랙",h:"#000000"},{n:"차콜",h:"#333333"},{n:"다크그레이",h:"#555555"},{n:"로즈핑크",h:"#f8b4c8"},{n:"피치",h:"#ffd4b8"},{n:"살몬",h:"#ff9a8b"},{n:"민트",h:"#a8e6cf"},{n:"스카이",h:"#87ceeb"},{n:"라벤더",h:"#c9b8f0"},{n:"골드",h:"#ffd700"},{n:"코랄",h:"#ff7f7f"},{n:"틸",h:"#5fbdbd"}];
-let state={themeKey:"frost",starRating:"5/5",eroRating:"❤ 4",ageRating:"R18",thumbUrl:null,thumbImg:null,originalImg:null,progress:0.55,reviewColor:"auto",showDate:false,spoiler:false,fontSize:24,qrUrl:"",cardLayout:"player"};
+let state={themeKey:"frost",starRating:"5/5",eroRating:"❤ 4",ageRating:"R18",thumbUrl:null,thumbImg:null,originalImg:null,progress:0.55,reviewColor:"auto",showDate:false,spoiler:false,fontSize:24,qrUrl:"",cardLayout:"player",longMode:"grow"};
 
 const themeSelect=document.getElementById("themeSelect");
 THEMES.forEach(([k,t])=>{const o=document.createElement("option");o.value=k;o.textContent=t.name;themeSelect.appendChild(o);});
 themeSelect.addEventListener("change",e=>{state.themeKey=e.target.value;autoSave();updateAll();});
+function setLongMode(m){state.longMode=m;pvPage=0;autoSave();updateAll();}
 function setCardLayout(m){state.cardLayout=m;pvPage=0;autoSave();autoResizeTextarea(reviewTA);updateAll();}
 let _previewRAF=null;function schedulePreview(){if(_previewRAF)return;_previewRAF=requestAnimationFrame(()=>{_previewRAF=null;renderPreview();});}
 document.getElementById("progressSlider").addEventListener("input",e=>{state.progress=parseFloat(e.target.value);autoSave();schedulePreview();});
@@ -651,7 +657,7 @@ document.addEventListener("paste",e=>{
 // 에디터 본체 Undo/Redo (전체 state 스냅샷 기반)
 const _undoStack=[],_redoStack=[];let _undoTimer=null,_skipUndo=false;
 function captureEditorState(){
-  return JSON.stringify({themeKey:state.themeKey,starRating:state.starRating,eroRating:state.eroRating,ageRating:state.ageRating,progress:state.progress,reviewColor:state.reviewColor,showDate:state.showDate,spoiler:state.spoiler,fontSize:state.fontSize,qrUrl:state.qrUrl,cardLayout:state.cardLayout,
+  return JSON.stringify({themeKey:state.themeKey,starRating:state.starRating,eroRating:state.eroRating,ageRating:state.ageRating,progress:state.progress,reviewColor:state.reviewColor,showDate:state.showDate,spoiler:state.spoiler,fontSize:state.fontSize,qrUrl:state.qrUrl,cardLayout:state.cardLayout,longMode:state.longMode,
     title:document.getElementById("inTitle").value,circle:document.getElementById("inCircle").value,artist:document.getElementById("inArtist").value,genre:document.getElementById("inGenre").value,
     review:document.getElementById("inReview").value,reviewer:document.getElementById("inReviewer").value,headline:document.getElementById("inHeadline").value});
 }
@@ -665,7 +671,7 @@ function pushUndo(){
 function applyEditorState(json){
   _skipUndo=true;
   const d=JSON.parse(json);
-  state.themeKey=d.themeKey;state.starRating=d.starRating;state.eroRating=d.eroRating;state.ageRating=d.ageRating;state.progress=d.progress;state.reviewColor=d.reviewColor;state.showDate=d.showDate;state.spoiler=d.spoiler;state.fontSize=d.fontSize;state.qrUrl=d.qrUrl||"";if(d.cardLayout)state.cardLayout=d.cardLayout;
+  state.themeKey=d.themeKey;state.starRating=d.starRating;state.eroRating=d.eroRating;state.ageRating=d.ageRating;state.progress=d.progress;state.reviewColor=d.reviewColor;state.showDate=d.showDate;state.spoiler=d.spoiler;state.fontSize=d.fontSize;state.qrUrl=d.qrUrl||"";if(d.cardLayout)state.cardLayout=d.cardLayout;if(d.longMode)state.longMode=d.longMode;
   document.getElementById("inTitle").value=d.title||"";document.getElementById("inCircle").value=d.circle||"";
   document.getElementById("inArtist").value=d.artist||"";document.getElementById("inGenre").value=d.genre||"";
   document.getElementById("inReview").value=d.review||"";document.getElementById("inReviewer").value=d.reviewer||"";
@@ -703,6 +709,7 @@ function setLanguage(lang){
   const d=I18N[lang],ie=d.ie;
   document.getElementById("headerTitle").textContent=d.title;document.getElementById("headerSub").textContent=d.sub;
   document.getElementById("lblLayout").textContent=d.layout;
+  for(const [id,k] of [["lblLong","longLabel"],["longGrow","longGrow"],["longInsta","longInsta"],["longSplit","longSplit"],["longHint","longHint"]]){const el=document.getElementById(id);if(el&&d[k])el.textContent=d[k];}
   document.getElementById("layoutPlayerTxt").textContent=d.layoutPlayer;
   document.getElementById("layoutClassicTxt").textContent=d.layoutClassic;
   document.getElementById("lblTheme").textContent=d.theme;document.getElementById("lblThumb").textContent=d.thumb;
@@ -770,25 +777,31 @@ const _measureCtx=_measureCanvas.getContext("2d");
  * 1페이지: 상단 정보(480px) + 리뷰 영역, 2페이지~: 리뷰 이어쓰기 (최대 MAX_PAGES=4)
  * 반환값: { lines:전체줄배열, pages:[{start,count,h}], overflow:잘림여부 }
  */
+// 긴 리뷰 처리: grow = 최대 9:16까지 한 장으로 늘리기(기본) / insta = 최대 4:5(인스타 피드) / split = 고정 크기로 나누기
+function longMode(){return state.longMode==="insta"||state.longMode==="split"?state.longMode:"grow";}
+const LONG_RATIO={grow:16/9,insta:5/4};
+const LONG_MAX_PAGES=4;  // 넘치면 다음 장으로 (X는 한 글에 사진 4장)
 function getReviewLayout(){
-  const c=_measureCtx,v=getV(),rvW=CARD_W-120;
+  const c=_measureCtx,v=getV(),rvW=CARD_W-120,LH=reviewLH();
   c.font="400 "+state.fontSize+"px 'Pretendard',sans-serif";
   const allLines=wrapLines(c,v.review||"",rvW);
-  const fH=footerH();
-  const P1H=TOP_H+REVIEW_PANEL_H;  // 960 고정 (플레이어 480 + 리뷰칸 480)
-  // 1페이지 리뷰칸(480)에 들어가는 줄 수 (고정)
-  const linesP1=Math.max(1,Math.floor((REVIEW_PANEL_H-REVIEW_GAP-headlineH()-fH-PAGE_PAD_BOTTOM)/reviewLH()));
-  // 2페이지(연속, 플레이어 없이 전체 높이)
-  const linesCont=Math.max(1,Math.floor((P1H-CONT_TOP_PAD-fH-PAGE_PAD_BOTTOM)/reviewLH()));
-  if(allLines.length<=linesP1) return{lines:allLines,pages:[{start:0,count:allLines.length||1,h:P1H}],overflow:false};
-  const pages=[{start:0,count:linesP1,h:P1H}];
-  let used=linesP1;
-  while(used<allLines.length&&pages.length<MAX_PAGES){
-    const cnt=Math.min(allLines.length-used,linesCont);
-    pages.push({start:used,count:cnt,h:P1H});used+=cnt;
+  const fH=footerH(),hl=headlineH();
+  const base=TOP_H+REVIEW_PANEL_H;  // 960 (플레이어 480 + 리뷰칸 480) — 짧은 리뷰는 이 크기 그대로
+  const mode=longMode(),maxH=mode==="split"?base:Math.round(CARD_W*LONG_RATIO[mode]);
+  const need1=(n)=>TOP_H+REVIEW_GAP+hl+n*LH+fH+PAGE_PAD_BOTTOM;
+  const needC=(n)=>CONT_TOP_PAD+n*LH+fH+PAGE_PAD_BOTTOM;
+  const hOf=(need)=>mode==="split"?base:Math.min(maxH,Math.max(base,Math.ceil(need)));
+  const cap1=Math.max(1,Math.floor((maxH-TOP_H-REVIEW_GAP-hl-fH-PAGE_PAD_BOTTOM)/LH));
+  const capC=Math.max(1,Math.floor((maxH-CONT_TOP_PAD-fH-PAGE_PAD_BOTTOM)/LH));
+  if(allLines.length<=cap1) return{lines:allLines,pages:[{start:0,count:allLines.length||1,h:hOf(need1(allLines.length))}],overflow:false};
+  const pages=[{start:0,count:cap1,h:maxH}];
+  let used=cap1;
+  while(used<allLines.length&&pages.length<LONG_MAX_PAGES){
+    const cnt=Math.min(allLines.length-used,capC);
+    pages.push({start:used,count:cnt,h:hOf(needC(cnt))});used+=cnt;
   }
   const overflow=used<allLines.length;
-  if(overflow){const li=used-1;if(allLines[li])allLines[li]=allLines[li].slice(0,-1)+"\u2026";}
+  if(overflow){const li=used-1;if(allLines[li])allLines[li]=allLines[li].slice(0,-1)+"…";}
   return{lines:allLines,pages:pages,overflow:overflow};
 }
 
@@ -1100,25 +1113,27 @@ function getClassicLayout(){
   const overheadP1=ip*2+spoilerH+bottomGap+bottomZoneH;
   const rightBoxBase=overheadP1+headlineH+CL.baseLinesP1*reviewLH;
   const Hbase=PAD*2+Math.max(playerColH,rightBoxBase,520);
-  const linesP1=Math.max(1,Math.floor((Hbase-PAD*2-overheadP1-headlineH)/reviewLH));
+  // 긴 리뷰: 최대 비율까지 카드 높이를 늘려서 한 장에 담아요 (나누기면 기본 높이 그대로)
+  const LM=longMode();
+  let H=Hbase;
+  if(LM!=="split"){const needP1=PAD*2+overheadP1+headlineH+narrow.length*reviewLH;H=Math.max(Hbase,Math.min(Math.round(W*LONG_RATIO[LM]),needP1));}
+  const linesP1=Math.max(1,Math.floor((H-PAD*2-overheadP1-headlineH)/reviewLH));
   // 연속 페이지(전체 폭) 용량
   const contHeaderH=(v.title||state.spoiler)?34:0;
   const overheadCont=ip*2+contHeaderH+bottomGap+bottomZoneH;
-  const linesContWide=Math.max(1,Math.floor((Hbase-PAD*2-overheadCont)/reviewLH));
-  let p1Lines,contLines=[],pages=[],overflow=false,H;
+  const linesContWide=Math.max(1,Math.floor((H-PAD*2-overheadCont)/reviewLH));
+  let p1Lines,contLines=[],pages=[],overflow=false;
   if(narrow.length<=linesP1){
     // 단일 페이지 — 기본 사이즈(Hbase) 고정 (내용 적어도 줄어들지 않음)
     p1Lines=narrow.map(o=>o.text);
-    H=Hbase;
     pages=[{kind:"p1",count:p1Lines.length||1}];
   }else{
-    H=Hbase;
     p1Lines=narrow.slice(0,linesP1).map(o=>o.text);
     const remainder=review.slice(narrow[linesP1].start);
     contLines=wrapLinesOff(c,remainder,contW).map(o=>o.text);
     pages=[{kind:"p1",count:linesP1}];
     let used=0;
-    while(used<contLines.length&&pages.length<CL.maxPages){
+    while(used<contLines.length&&pages.length<LONG_MAX_PAGES){
       const cnt=Math.min(contLines.length-used,linesContWide);
       pages.push({kind:"cont",start:used,count:cnt});used+=cnt;
     }
@@ -1300,6 +1315,7 @@ function updateAll(){
   themeSelect.value=state.themeKey;
   document.getElementById("layoutPlayer").className="rating-btn layout-btn"+(state.cardLayout==="player"?" active-none":"");
   document.getElementById("layoutClassic").className="rating-btn layout-btn"+(state.cardLayout==="classic"?" active-none":"");
+  for(const [id,m] of [["longGrow","grow"],["longInsta","insta"],["longSplit","split"]]){const b=document.getElementById(id);if(b)b.className="rating-btn"+(longMode()===m?" active-none":"");}
   document.getElementById("ratingRow").querySelectorAll(".rating-btn").forEach((b,i)=>{const v=I18N.ko.ratings[i];let c="rating-btn";if(v===state.ageRating){if(v==="\uc120\ud0dd\uc548\ud568")c+=" active-none";else if(v==="\uc804\uc5f0\ub839")c+=" active-all";else if(v==="R15")c+=" active-r15";else if(v==="R18")c+=" active-r18";}b.className=c;});
   document.getElementById("starSelectRow").querySelectorAll(".rating-btn").forEach((b,i)=>b.className="rating-btn"+(I18N.ko.stars[i]===state.starRating?" active-none":""));
   document.getElementById("heartSelectRow").querySelectorAll(".rating-btn").forEach((b,i)=>b.className="rating-btn"+(I18N.ko.hearts[i]===state.eroRating?" active-none":""));
@@ -2697,7 +2713,7 @@ let _saveTimer=null;
 function autoSave(){
   clearTimeout(_saveTimer);
   _saveTimer=setTimeout(()=>{
-    const d={themeKey:state.themeKey,starRating:state.starRating,eroRating:state.eroRating,ageRating:state.ageRating,progress:state.progress,reviewColor:state.reviewColor,showDate:state.showDate,spoiler:state.spoiler,fontSize:state.fontSize,qrUrl:state.qrUrl,cardLayout:state.cardLayout,
+    const d={themeKey:state.themeKey,starRating:state.starRating,eroRating:state.eroRating,ageRating:state.ageRating,progress:state.progress,reviewColor:state.reviewColor,showDate:state.showDate,spoiler:state.spoiler,fontSize:state.fontSize,qrUrl:state.qrUrl,cardLayout:state.cardLayout,longMode:state.longMode,
       title:document.getElementById("inTitle").value,circle:document.getElementById("inCircle").value,artist:document.getElementById("inArtist").value,genre:document.getElementById("inGenre").value,
       review:document.getElementById("inReview").value,reviewer:document.getElementById("inReviewer").value,headline:document.getElementById("inHeadline").value,lang:currentLang};
     try{localStorage.setItem(SAVE_KEY,JSON.stringify(d));}catch(e){}
@@ -2709,6 +2725,7 @@ function autoLoad(){
     const d=JSON.parse(raw);
     if(d.themeKey)state.themeKey=d.themeKey;
     if(d.cardLayout)state.cardLayout=d.cardLayout;
+    if(d.longMode)state.longMode=d.longMode;
     if(d.starRating)state.starRating=d.starRating;
     if(d.eroRating)state.eroRating=d.eroRating;
     if(d.ageRating)state.ageRating=d.ageRating;
@@ -2731,7 +2748,7 @@ function autoLoad(){
 function resetAll(){
   if(!confirm(I18N[currentLang].resetConfirm))return;
   localStorage.removeItem(SAVE_KEY);
-  state={themeKey:"frost",starRating:"5/5",eroRating:"❤ 4",ageRating:"R18",thumbUrl:null,thumbImg:null,originalImg:null,progress:0.55,reviewColor:"auto",showDate:false,spoiler:false,fontSize:24,qrUrl:"",cardLayout:"player"};
+  state={themeKey:"frost",starRating:"5/5",eroRating:"❤ 4",ageRating:"R18",thumbUrl:null,thumbImg:null,originalImg:null,progress:0.55,reviewColor:"auto",showDate:false,spoiler:false,fontSize:24,qrUrl:"",cardLayout:"player",longMode:"grow"};
   document.getElementById("inTitle").value="";document.getElementById("inCircle").value="";
   document.getElementById("inArtist").value="";document.getElementById("inGenre").value="";
   document.getElementById("inReview").value="";document.getElementById("inReviewer").value="";
