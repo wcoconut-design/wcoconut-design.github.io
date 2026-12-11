@@ -849,4 +849,5 @@ window.VB_I18N = {
   "펴기": ["Open", "開く"],
   "테마": ["Theme", "テーマ"],
   "강원": ["Gangwon", "江原"],
+  "이 파일은 PDF인데 글로 잘못 저장됐어요. 상세 화면의 ✎에서 빼고 PDF를 다시 붙여 주세요.": ["This PDF was saved as text by mistake. Remove it with ✎ on the work page and attach the PDF again.", "このPDFは誤ってテキストとして保存されています。作品詳細の✎で外して、PDFを添付し直してください。"],
 };

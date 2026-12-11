@@ -13,6 +13,20 @@
   };
   // 아이폰 '파일' 앱에서 고르면 이름이 %E5%8F… 처럼 올 때가 있어서 원래 글자로 바꿔요.
   const niceName = (n) => { n = String(n || ''); try { return /%[0-9A-F]{2}/i.test(n) ? decodeURIComponent(n) : n; } catch { return n; } };
+  // 파일 이름·종류 정보는 폰에서 비거나 틀릴 때가 있어서, 내용 첫머리(%PDF-)로 PDF인지 판단해요.
+  const isPdfBytes = (u8) => { const n = Math.min(u8.length - 4, 1024); for (let i = 0; i < n; i++) if (u8[i] === 0x25 && u8[i + 1] === 0x50 && u8[i + 2] === 0x44 && u8[i + 3] === 0x46 && u8[i + 4] === 0x2d) return true; return false; };
+  // 글 파일: UTF-8 → Shift-JIS → EUC-KR 순으로 깨지지 않는 방식을 찾아 읽어요.
+  function decodeText(u8) {
+    if (u8[0] === 0xff && u8[1] === 0xfe) return new TextDecoder('utf-16le').decode(u8);
+    if (u8[0] === 0xfe && u8[1] === 0xff) return new TextDecoder('utf-16be').decode(u8);
+    for (const enc of ['utf-8', 'shift_jis', 'euc-kr']) { try { return new TextDecoder(enc, { fatal: true }).decode(u8).replace(/^\uFEFF/, ''); } catch {} }
+    return new TextDecoder('utf-8').decode(u8).replace(/^\uFEFF/, '');
+  }
+  async function readPicked(f) {
+    const u8 = new Uint8Array(await f.arrayBuffer());
+    if (isPdfBytes(u8)) return { blob: new Blob([u8], { type: 'application/pdf' }), type: 'pdf' };
+    return { blob: new Blob([decodeText(u8)], { type: 'text/plain' }), type: 'text' };
+  }
   const size = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB');
   const workOf = (id) => S.works.find((x) => x.id === id) || (S.detail?.id === id ? S.detail : null);
 
@@ -291,10 +305,7 @@
         const title = st.title.trim().slice(0, 100);
         const items = [];
         if (st.mode === 'file') {
-          for (const f of dlg.querySelector('#scFile').files) {
-            const pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
-            items.push({ blob: pdf ? f : new Blob([await f.text()], { type: 'text/plain' }), type: pdf ? 'pdf' : 'text', name: niceName(f.name) });
-          }
+          for (const f of dlg.querySelector('#scFile').files) items.push({ ...(await readPicked(f)), name: niceName(f.name) });
         } else if (st.text.trim()) items.push({ blob: new Blob([st.text], { type: 'text/plain' }), type: 'text', name: (title || L(CAT[st.cat])) + ' ' + kindLabel(st.kind) });
         if (!items.length) { msg.textContent = L('붙일 내용이 없어요.'); return; }
         btn.disabled = true;
@@ -525,7 +536,7 @@
   // 소제목 글에서 맞춰 넘길 표시를 찾아요: 'p3'(3페이지) · 't2'(트랙 2)
   function anchorKey(text) {
     const t = String(text || '').normalize('NFKC');
-    let m = t.match(/(\d{1,3})\s*(?:페이지|쪽|ページ|頁|page)/i) || t.match(/(?:\bpage|\bp\.)\s*(\d{1,3})/i);
+    let m = t.match(/(\d{1,3})\s*(?:페이지|쪽|ページ|頁|page)/i) || t.match(/(?:\bpage|\bp\.)\s*(\d{1,3})/i) || t.match(/^\s*[\[【(（]?\s*(\d{1,3})\s*\/\s*\d{1,3}\s*[\]】)）]?\s*$/);
     if (m) return 'p' + +m[1];
     m = t.match(/(?:track|トラック|트랙|\btr\.?)\s*0*(\d{1,2})/i) || t.match(/(\d{1,2})\s*(?:트랙|トラック)/);
     return m ? 't' + +m[1] : '';
@@ -578,13 +589,19 @@
     try {
       const blob = await fileBlob(x.src);
       if (stale()) return;
+      const u8 = new Uint8Array(await blob.arrayBuffer());
+      if (x.type === 'text' && isPdfBytes(u8)) {
+        // 예전 판에서 PDF가 글로 바뀌어 저장된 경우: 내용이 이미 깨져서 다시 붙여야 해요.
+        msg(L('이 파일은 PDF인데 글로 잘못 저장됐어요. 상세 화면의 ✎에서 빼고 PDF를 다시 붙여 주세요.'));
+        return;
+      }
       if (x.type === 'text') {
-        const text = await blob.text();
+        const text = decodeText(u8);
         m.remove();
         const d = document.createElement('div'); d.className = 'sc-txt'; d.dataset.kind = k; d.innerHTML = textHtml(text, k); p.appendChild(d);
       } else {
         const lib = await loadPdfJs();
-        const doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), cMapUrl: BASE + 'cmaps/', cMapPacked: true, standardFontDataUrl: BASE + 'standard_fonts/' }).promise;
+        const doc = await lib.getDocument({ data: u8, cMapUrl: BASE + 'cmaps/', cMapPacked: true, standardFontDataUrl: BASE + 'standard_fonts/' }).promise;
         const pages = [];
         for (let i = 1; i <= doc.numPages; i++) { m.textContent = L('페이지 준비 중 {n}/{t}', { n: i, t: doc.numPages }); const pg = await doc.getPage(i); pages.push({ pg, vp: pg.getViewport({ scale: 1 }) }); }
         const crop = view.crop ? await findCrop(pages, stale) : FULL;
