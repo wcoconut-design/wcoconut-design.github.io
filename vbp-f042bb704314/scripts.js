@@ -77,6 +77,7 @@
 .sc-grp button[aria-pressed=true] { background: var(--sc-acc); color: var(--sc-bg); font-weight: 600; }
 .sc-ib { min-width: 44px; justify-content: center; }
 .sc-panes { display: flex; min-height: 0; min-width: 0; }
+.sc-panes.sc-switching { visibility: hidden; }
 .sc-pane { flex: 1 1 0; min-width: 0; overflow: auto; position: relative; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: var(--sc-bg); }
 .sc-pane + .sc-pane { border-left: 1px solid color-mix(in srgb, var(--sc-ink) 14%, transparent); }
 .sc-panes[data-l=a] .sc-pane[data-k=b], .sc-panes[data-l=b] .sc-pane[data-k=a] { display: none; }
@@ -483,24 +484,69 @@
     dlg.style.setProperty('--sc-fs', view.fs + 'px');
     dlg.style.setProperty('--sc-lh', view.lh === 'w' ? '2.3' : '1.9');
   }
+  // 지금 읽는 곳: PDF는 몇 쪽의 몇 %, 글 대본은 몇 번째 줄의 몇 % (폭이 바뀌어 줄이 다시 접혀도 같은 곳으로 돌아가요)
+  function getLoc(p) {
+    if (!shown(p) || p.childElementCount < 2) return null;
+    const y = readLine(p);
+    if (p._pdf) {
+      const els = [...p._pdf.box.querySelectorAll('.sc-pg')];
+      let i = 0; for (let j = 0; j < els.length; j++) if (els[j].offsetTop <= y) i = j;
+      const el = els[i]; return el ? { i, f: Math.min(1, Math.max(0, (y - el.offsetTop) / Math.max(1, el.offsetHeight))) } : null;
+    }
+    const t = lineTops(p); if (!t.length) return null;
+    const i = Math.max(0, firstAtOrAfter(t, y + 1) - 1), next = t[i + 1] ?? p.scrollHeight;
+    return { i, f: Math.min(1, Math.max(0, (y - t[i]) / Math.max(1, next - t[i]))) };
+  }
+  function setLoc(p, loc) {
+    if (!loc || !shown(p)) return;
+    let top;
+    if (p._pdf) { const el = p._pdf.box.querySelectorAll('.sc-pg')[loc.i]; if (!el) return; top = el.offsetTop + loc.f * el.offsetHeight; }
+    else { const t = lineTops(p); if (loc.i >= t.length) return; top = t[loc.i] + loc.f * ((t[loc.i + 1] ?? p.scrollHeight) - t[loc.i]); }
+    setTop(p, Math.max(0, top - (readLine(p) - p.scrollTop)));
+  }
   function setLayout(l, remember) {
     const box = dlg.querySelector('#scPanes');
     const prev = box.dataset.l;
-    box.dataset.l = l;
-    dlg.querySelectorAll('.sc-bar [data-l]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.l === l)));
+    const mark = () => dlg.querySelectorAll('.sc-bar [data-l]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.l === l)));
     if (remember) { view.layout = l; keep(); }
+    // 읽고 있던 쪽: 한쪽만 보던 중이면 그쪽, 나란히에서 한쪽으로 가면 그 남는 쪽
+    const k = prev === 'a' || prev === 'b' ? prev : l === 'a' || l === 'b' ? l : null;
+    if (!V || !k || prev === l) {
+      box.dataset.l = l; mark();
+      requestAnimationFrame(() => panes().forEach((p) => p._pdf && layoutPdf(p)));
+      return;
+    }
+    const main = pane(k), other = pane(k === 'a' ? 'b' : 'a');
+    const locMain = getLoc(main);
+    // 숨은 쪽은 위치를 잴 수 없어서, 둘 다 잠깐 펼쳐(안 보이게) 맞춘 다음 원하는 보기로 바꿔요.
+    box.classList.add('sc-switching');
+    box.dataset.l = 'ab'; mark();
     requestAnimationFrame(() => {
       panes().forEach((p) => p._pdf && layoutPdf(p));
-      // 한쪽만 보다가 바꾸면, 새로 보이는 쪽을 보던 위치에 맞춰요. (나란히 → 한쪽도, 원문 ↔ 번역도)
-      if (V && (prev === 'a' || prev === 'b') && prev !== l) {
-        const from = pane(prev), to = pane(prev === 'a' ? 'b' : 'a');
-        if (shown(to) && to.childElementCount > 1) requestAnimationFrame(() => { if (to.scrollHeight > to.clientHeight) syncTo(from, to); });
-      }
+      requestAnimationFrame(() => {
+        setLoc(main, locMain);
+        if (other.childElementCount > 1 && other.scrollHeight > other.clientHeight) syncTo(main, other, true);
+        const locOther = getLoc(other);
+        box.dataset.l = l;
+        requestAnimationFrame(() => {
+          panes().forEach((p) => p._pdf && layoutPdf(p));
+          requestAnimationFrame(() => {
+            setLoc(main, locMain);
+            setLoc(other, locOther);
+            box.classList.remove('sc-switching');
+          });
+        });
+      });
     });
   }
+  // 글자 크기·글꼴·줄 간격을 바꿔도 읽던 줄에 그대로 머물러요.
+  function keepPlace(change) {
+    const locs = panes().map((p) => [p, getLoc(p)]);
+    change();
+    requestAnimationFrame(() => locs.forEach(([p, loc]) => setLoc(p, loc)));
+  }
   function setFs(v) {
-    view.fs = Math.min(30, Math.max(12, v)); keep(); applyView();
-    panes().forEach((p) => p._pdf && layoutPdf(p));
+    keepPlace(() => { view.fs = Math.min(30, Math.max(12, v)); keep(); applyView(); panes().forEach((p) => p._pdf && layoutPdf(p)); });
     const n = dlg.querySelector('.fsn'); if (n) n.textContent = view.fs;
   }
 
@@ -687,11 +733,15 @@
   // PDF 안의 'トラック1' 같은 글자를 찾아서 맞춰 넘길 표시로 써요. (트랙 번호가 3개 넘게 있는 쪽은 목차로 보고 건너뛰어요)
   async function findTracks(p, pages, stale) {
     const seen = new Set();
+    let vt = 0, all = 0;
     let seq = 0; // 번호 글자가 빠진 'トラック「…」'은 나온 순서대로 세요
     for (let i = 0; i < pages.length; i++) {
       if (stale() || !p._pdf) return;
       let tc;
       try { tc = await pages[i].pg.getTextContent(); } catch { continue; }
+      // 세로쓰기 글꼴이 많으면 세로 대본으로 봐요 (쪽 안에서는 위아래 비율로 맞추지 않고 쪽 맨 위로 맞춰요)
+      vt += tc.items.filter((it) => tc.styles?.[it.fontName]?.vertical).length; all += tc.items.length;
+      p._pdf.vertical = all > 50 && vt / all > 0.4;
       let str = ''; const at = [];
       for (const it of tc.items) { const s = String(it.str || '').normalize('NFKC'); for (let j = 0; j < s.length; j++) at.push(it); str += s; }
       const found = [];
@@ -756,21 +806,56 @@
     return out.sort((a, b) => a.top - b.top);
   }
   // 두 대본에 같은 표시(페이지 → 트랙 순으로)가 있으면 그 사이를 같은 비율로 맞춰요. 없으면 내린 비율로 맞춰요.
-  function syncTo(p, o) {
+  // 글 대본의 줄 위치 목록 (글자 크기·폭·글꼴이 바뀌면 다시 재요)
+  function lineTops(p) {
+    const key = [p.clientWidth, p.scrollHeight, view.fs, view.font, view.lh].join('|');
+    if (p._lt?.key !== key) p._lt = { key, tops: [...p.querySelectorAll('.sc-txt .ln')].map((e) => e.offsetTop) };
+    return p._lt.tops;
+  }
+  const firstAtOrAfter = (arr, v) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < v) lo = m + 1; else hi = m; } return lo; };
+  const readLine = (p) => p.scrollTop + (p.querySelector('.sc-lab')?.offsetHeight || 0) + 8; // 맨 위 이름표 아래 첫 줄
+  // 구간 [s, e) 안에서 y가 어디쯤인지 0~1로: 글 대본은 '몇 번째 줄인지', PDF는 높이 비율
+  function relIn(p, s, e, y) {
+    if (!p._pdf) {
+      const t = lineTops(p), a = firstAtOrAfter(t, s), b = firstAtOrAfter(t, e);
+      if (b > a) {
+        const j = Math.min(b - 1, Math.max(a, firstAtOrAfter(t, y + 1) - 1));
+        const next = j + 1 < b ? t[j + 1] : e;
+        const f = Math.min(1, Math.max(0, (y - t[j]) / Math.max(1, next - t[j])));
+        return (j - a + (y < t[a] ? 0 : f)) / (b - a);
+      }
+    }
+    if (p._pdf?.vertical) return 0;
+    return Math.min(1, Math.max(0, (y - s) / Math.max(1, e - s)));
+  }
+  function posIn(o, s, e, r) {
+    if (o._pdf?.vertical) return s;
+    if (!o._pdf) {
+      const t = lineTops(o), a = firstAtOrAfter(t, s), b = firstAtOrAfter(t, e);
+      if (b > a) {
+        const x = a + r * (b - a), k = Math.min(b - 1, Math.floor(x));
+        const next = k + 1 < b ? t[k + 1] : e;
+        return t[k] + (x - k) * (next - t[k]);
+      }
+    }
+    return s + r * (e - s);
+  }
+  // 두 대본에 같은 표시(쪽 → 트랙 → 장)가 있으면 그 사이에서, 없으면 처음부터 끝까지를 한 구간으로 맞춰요.
+  function syncTo(p, o, gentle) {
     const A = anchors(p), B = anchors(o);
     const bTop = new Map(B.filter((x) => x.key).map((x) => [x.key, x.top]));
     const common = (t) => A.filter((x) => x.key[0] === t && bTop.has(x.key));
     const T = common('p').length >= 2 ? 'p' : common('t').length >= 1 ? 't' : common('c').length >= 1 ? 'c' : '';
-    const maxO = o.scrollHeight - o.clientHeight;
-    if (!T) return setTop(o, ratio(p) * maxO);
-    const a = common(T);
-    const y = p.scrollTop + 40;
-    let i = -1; for (let j = 0; j < a.length; j++) if (a[j].top <= y) i = j;
+    const a = T ? common(T) : [];
+    const y = readLine(p);
+    let i = -1; for (let j = 0; j < a.length; j++) if (a[j].top <= y + 1) i = j;
     const s1 = i < 0 ? 0 : a[i].top, e1 = a[i + 1]?.top ?? p.scrollHeight;
-    const frac = Math.min(1, Math.max(0, (y - s1) / Math.max(1, e1 - s1)));
-    const s2 = i < 0 ? 0 : bTop.get(a[i].key);
-    const e2 = a[i + 1] ? bTop.get(a[i + 1].key) : o.scrollHeight;
-    setTop(o, Math.min(maxO, Math.max(0, s2 + frac * (e2 - s2) - 40)));
+    const s2 = i < 0 ? 0 : bTop.get(a[i].key), e2 = a[i + 1] ? bTop.get(a[i + 1].key) : o.scrollHeight;
+    // gentle: 보기를 바꿀 때 — 다른 쪽이 이미 같은 쪽(구간) 안에 있으면 그대로 둬요.
+    if (gentle && T) { const yo = readLine(o); if (yo >= s2 - 2 && yo < e2) return; }
+    const target = posIn(o, s2, e2, relIn(p, s1, e1, y));
+    const maxO = o.scrollHeight - o.clientHeight;
+    setTop(o, Math.min(maxO, Math.max(0, target - (readLine(o) - o.scrollTop))));
   }
   const ratio = (p) => (p.scrollHeight > p.clientHeight ? p.scrollTop / (p.scrollHeight - p.clientHeight) : 0);
   // 코드로 옮긴 스크롤은 '함께 스크롤'을 다시 일으키지 않게 표시해 둬요. (값이 같으면 스크롤 알림이 안 와서 표시하지 않아요)
@@ -836,7 +921,8 @@
   }
   function setOpt(key, raw) {
     const val = raw === 'true' ? true : raw === 'false' ? false : raw;
-    view[key] = val; keep(); applyView();
+    if (key === 'font' || key === 'lh') keepPlace(() => { view[key] = val; keep(); applyView(); });
+    else { view[key] = val; keep(); applyView(); }
     if (key === 'crop' && V) { savePos(); for (const k of ['a', 'b']) if (V.files[k][V.pick[k]]?.type === 'pdf') fill(k, V.pos[k] || 0); }
     if (key === 'wake') { if (val) requestWake(); else releaseWake(); }
     openOpt();
