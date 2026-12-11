@@ -1729,8 +1729,6 @@ function openEditor(work) {
           <label class="field">${L("구매처")}<input id="edStore" value="${esc(ED.store || '')}" list="storeList" placeholder="${L("DLsite, 포케도라…")}"></label>
           <div class="field">${L("구분")}<div class="seg wt-seg" id="edWorkType" role="radiogroup" aria-label="${L("구분")}">${['동인', '상업'].map((v) => `<button type="button" data-wt="${v}" class="${ED.workType === v ? 'on' : ''}">${L(v)}</button>`).join('')}</div></div>
           ${S.blMode ? `<div class="field">${L("장르 구분")}<div class="seg wt-seg" id="edAudience" role="radiogroup" aria-label="${L("장르 구분")}">${AUDS().map(([v, l]) => `<button type="button" data-aud="${v}" class="${audienceOf(ED) === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>` : ''}
-        </div>
-        <div class="grid2">
           <div class="field">${L("형태")}<div class="seg wt-seg" id="edFormat" role="radiogroup" aria-label="${L("형태")}">${[['', L('다운로드')], ['cd', L('CD')]].map(([v, l]) => `<button type="button" data-fmt="${v}" class="${(ED.format || '') === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
           <label class="field ed-cd"${ED.format === 'cd' ? '' : ' hidden'}>${L("특전")}<input id="edBonus" value="${esc(ED.bonus || '')}" placeholder="${L("매장 특전 메모")}"></label>
         </div>
