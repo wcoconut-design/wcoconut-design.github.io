@@ -125,6 +125,8 @@
 .sc-txt .ln.press { background: color-mix(in srgb, var(--sc-acc) 12%, transparent); }
 .sc-txt .ln.flash { background: color-mix(in srgb, var(--sc-acc) 40%, transparent); }
 @media (hover: hover) and (pointer: fine) { .sc-txt .ln { -webkit-user-select: text; user-select: text; } }
+.sc-txt .lno { display: inline-block; min-width: 2.6em; margin-right: .5em; font: 11px/1 ui-monospace, Menlo, monospace; color: var(--sc-mute); opacity: .7; text-align: right; user-select: none; -webkit-user-select: none; }
+.sc-txt h3.pg { font-size: .72em; font-weight: 600; color: var(--sc-mute); border-top-style: dashed; margin: 1.6em 0 .6em; }
 .sc-txt .sp { color: var(--sc-acc); font-weight: 700; margin-right: .4em; }
 .sc-txt .sd { color: var(--sc-mute); font-style: italic; }
 .sc-txt h3 { font-size: .85em; color: var(--sc-acc); margin: 2em 0 .8em; padding-top: .8em; border-top: 1px solid color-mix(in srgb, var(--sc-ink) 14%, transparent); }
@@ -482,10 +484,19 @@
     dlg.style.setProperty('--sc-lh', view.lh === 'w' ? '2.3' : '1.9');
   }
   function setLayout(l, remember) {
-    dlg.querySelector('#scPanes').dataset.l = l;
+    const box = dlg.querySelector('#scPanes');
+    const prev = box.dataset.l;
+    box.dataset.l = l;
     dlg.querySelectorAll('.sc-bar [data-l]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.l === l)));
     if (remember) { view.layout = l; keep(); }
-    requestAnimationFrame(() => panes().forEach((p) => p._pdf && layoutPdf(p)));
+    requestAnimationFrame(() => {
+      panes().forEach((p) => p._pdf && layoutPdf(p));
+      // 한쪽만 보다가 바꾸면, 새로 보이는 쪽을 보던 위치에 맞춰요. (나란히 → 한쪽도, 원문 ↔ 번역도)
+      if (V && (prev === 'a' || prev === 'b') && prev !== l) {
+        const from = pane(prev), to = pane(prev === 'a' ? 'b' : 'a');
+        if (shown(to) && to.childElementCount > 1) requestAnimationFrame(() => { if (to.scrollHeight > to.clientHeight) syncTo(from, to); });
+      }
+    });
   }
   function setFs(v) {
     view.fs = Math.min(30, Math.max(12, v)); keep(); applyView();
@@ -534,37 +545,61 @@
 
   /* ---------- 글 대본 ---------- */
   // 소제목 글에서 맞춰 넘길 표시를 찾아요: 'p3'(3페이지) · 't2'(트랙 2)
-  function anchorKey(text) {
-    const t = String(text || '').normalize('NFKC');
-    let m = t.match(/(\d{1,3})\s*(?:페이지|쪽|ページ|頁|page)/i) || t.match(/(?:\bpage|\bp\.)\s*(\d{1,3})/i) || t.match(/^\s*[\[【(（]?\s*(\d{1,3})\s*\/\s*\d{1,3}\s*[\]】)）]?\s*$/);
-    if (m) return 'p' + +m[1];
-    m = t.match(/(?:track|トラック|트랙|\btr\.?)\s*0*(\d{1,2})/i) || t.match(/(\d{1,2})\s*(?:트랙|トラック)/);
-    return m ? 't' + +m[1] : '';
+  // 소제목 알아보기. 줄 앞 줄 번호(0001 , 01 )와 ■·#·=== 꾸밈을 떼고 봐요.
+  // 표시: 'p3'(3쪽: 【P.03】·【p.3】·3페이지·3 / 52) · 't2'(트랙 2) · 'tsp'(스페셜·보너스 트랙) · 'c2'(부록 장: 2. ○○ / 二　○○)
+  const KANJI = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+  const kanjiNum = (k) => (k.length === 1 ? KANJI[k] : k.length === 2 && k[0] === '十' ? 10 + KANJI[k[1]] : k.length === 2 && k[1] === '十' ? KANJI[k[0]] * 10 : k.length === 3 && k[1] === '十' ? KANJI[k[0]] * 10 + KANJI[k[2]] : 0);
+  const deco = (l) => String(l).normalize('NFKC').replace(/^\s*[■□●◆◇▼▲★☆#]+\s*/, '').replace(/^\s*[=─━-]{3,}\s*|\s*[=─━-]{3,}\s*$/g, '').trim();
+  const noLineNo = (t) => t.replace(/^\s*\d{1,4}\s+(?=\S)/, '').replace(/^\s*[■□●◆◇▼▲★☆#]+\s*/, '').trim();
+  function keyOf(t) {
+    let m;
+    if ((m = t.match(/^[\[【(]?\s*(?:p\.?|page|ページ)\s*0*(\d{1,3})\s*[\]】)]?$/i))) return 'p' + +m[1];
+    if ((m = t.match(/^[\[【(]?\s*0*(\d{1,3})\s*(?:페이지|쪽|ページ|頁)\s*[\]】)]?$/))) return 'p' + +m[1];
+    if ((m = t.match(/^[\[【(]?\s*0*(\d{1,3})\s*\/\s*\d{1,3}\s*[\]】)]?$/))) return 'p' + +m[1];
+    if (/^(?:special|bonus|extra|スペシャル|ボーナス|おまけ|스페셜|보너스)\s*(?:track|トラック|트랙)/i.test(t)) return 'tsp';
+    if ((m = t.match(/^(?:track|トラック|트랙|tr\.?)\s*0*(\d{1,2})(?!\d)/i))) return 't' + +m[1];
+    if (t.length <= 30 && !/[「『]/.test(t)) {
+      if ((m = t.match(/^(\d{1,2})[.、)]\s*\S/))) return 'c' + +m[1];
+      if ((m = t.match(/^([一二三四五六七八九十]{1,3})[\s、.]+\S/)) && kanjiNum(m[1])) return 'c' + kanjiNum(m[1]);
+    }
+    return null;
   }
-  const isHeading = (l) => l.trim().length < 50 && (
-    /^\s*(#+|track\s*\d+|トラック\s*\d+|트랙\s*\d+)/i.test(l)
-    || /^\s*[=＝─━-]{3,}.*[=＝─━-]{3,}\s*$/.test(l)
-    || /^\s*[\[【(（]?\s*\d{1,3}\s*(페이지|쪽|ページ|頁)\s*[\]】)）]?\s*$/.test(l)
-    || /^\s*(page|p\.)\s*\d{1,3}\s*$/i.test(l));
+  // 소제목이면 { key, text }, 아니면 null
+  function headOf(l) {
+    const raw = String(l).normalize('NFKC');
+    if (raw.trim().length > 60 || /^\s*\/\//.test(raw)) return null; // '//トラック3の続き' 같은 지문은 소제목이 아니에요
+    const base = deco(l);
+    if (!base) return null;
+    for (const t of [base, noLineNo(base)]) { const key = keyOf(t); if (key) return { key, text: t }; }
+    // 꾸밈만 있는 소제목: ===== ○○ =====, # ○○, 【○○】 한 줄
+    if (/^\s*(#+|[=＝─━-]{3,})/.test(raw) || /^【[^】]{1,40}】$/.test(base)) return { key: '', text: base }; // [ ]는 지문 요약에 쓰여서 소제목으로 보지 않아요
+    return null;
+  }
+  // 줄마다 앞에 줄 번호가 붙은 대본(원문 텍스트)은 번호를 흐리게 따로 보여줘요.
+  const hasLineNos = (lines) => { const ne = lines.filter((l) => l.trim()); return ne.length > 20 && ne.filter((l) => /^\s*\d{1,4}\s+\S/.test(l)).length / ne.length > 0.6; };
   function textHtml(t, kind) {
     const qs = new Set(V.quotes().filter((q) => q.kind === kind).map((q) => q.text));
     const novel = V.group?.cat === 'extra' && !V.group.asScript;
     let n = 0;
-    const line = (l) => {
+    const lineNos = hasLineNos(t.split('\n'));
+    const line = (l0) => {
       const i = n++;
+      let no = '', l = l0;
+      if (lineNos) { const m = l0.match(/^\s*(\d{1,4})\s+(?=\S)/); if (m) { no = `<span class="lno">${m[1]}</span>`; l = l0.slice(m[0].length); } }
       const q = qs.has(l.trim()) ? ' q' : '';
       // 부록(소설식): 화자 색칠 없이 한 줄을 한 문단으로. 「」·（）·전각 공백으로 시작하는 줄은 들여 쓰지 않아요.
-      if (novel) return `<span class="ln${q}${/^[\s　]*[「『（(“"]/.test(l) || /^　/.test(l) ? ' ni' : ''}" data-i="${i}">${esc(l.replace(/^[ \t]+/, ''))}</span>`;
-      if (/^\s*[（(][^）)]*[）)]\s*$/.test(l)) return `<span class="ln sd${q}" data-i="${i}">${esc(l)}</span>`;
-      const m = l.match(/^\s*([^\s：:「『（(]{1,14})\s*(?:[：:]\s*|(?=[「『]))(.+)$/);
-      return `<span class="ln${q}" data-i="${i}">${m ? `<span class="sp">${esc(m[1])}</span>${esc(m[2])}` : esc(l)}</span>`;
+      if (novel) return `<span class="ln${q}${/^[\s　]*[「『（(“"]/.test(l) || /^　/.test(l) ? ' ni' : ''}" data-i="${i}">${no}${esc(l.replace(/^[ \t]+/, ''))}</span>`;
+      if (/^\s*[（(][^）)]*[）)]\s*$/.test(l)) return `<span class="ln sd${q}" data-i="${i}">${no}${esc(l)}</span>`;
+      const m = l.match(/^\s*([^\s：:「『（(/]{1,14})\s*(?:[：:]\s*|(?=[「『]))(.+)$/);
+      return `<span class="ln${q}" data-i="${i}">${no}${m ? `<span class="sp">${esc(m[1])}</span>${esc(m[2])}` : esc(l)}</span>`;
     };
     return t.replace(/\r/g, '').split(/\n\s*\n/).map((block) => {
       const out = []; let buf = [];
       const flush = () => { if (buf.length) out.push(novel ? buf.map((x) => '<p class="np">' + x + '</p>').join('') : '<p>' + buf.join('<br>') + '</p>'); buf = []; };
       for (const l of block.split('\n')) {
         if (!l.trim()) continue;
-        if (isHeading(l)) { flush(); const h = l.replace(/^\s*#+\s*/, '').replace(/^\s*[=＝─━-]{3,}\s*|\s*[=＝─━-]{3,}\s*$/g, ''); out.push(`<h3 data-k="${anchorKey(h)}">${esc(h)}</h3>`); }
+        const h = headOf(l);
+        if (h) { flush(); out.push(`<h3 data-k="${h.key}"${h.key[0] === 'p' ? ' class="pg"' : ''}>${esc(h.text)}</h3>`); }
         else buf.push(line(l));
       }
       flush();
@@ -652,6 +687,7 @@
   // PDF 안의 'トラック1' 같은 글자를 찾아서 맞춰 넘길 표시로 써요. (트랙 번호가 3개 넘게 있는 쪽은 목차로 보고 건너뛰어요)
   async function findTracks(p, pages, stale) {
     const seen = new Set();
+    let seq = 0; // 번호 글자가 빠진 'トラック「…」'은 나온 순서대로 세요
     for (let i = 0; i < pages.length; i++) {
       if (stale() || !p._pdf) return;
       let tc;
@@ -662,7 +698,10 @@
       const re = /(?:トラック|track|\btr\.?)\s*0*(\d{1,2})/gi;
       let m;
       while ((m = re.exec(str))) found.push({ n: +m[1], it: at[m.index] });
-      if (new Set(found.map((f) => f.n)).size >= 3) continue;
+      if (!found.length) { const re2 = /(?<![ァ-ヶー])トラック\s*(?=[「『]|$)/g; while ((m = re2.exec(str))) found.push({ n: ++seq, it: at[m.index] }); }
+      const sp = /(?:special|bonus|スペシャル|ボーナス)\s*(?:track|トラック)/i.exec(str);
+      if (sp) found.push({ n: 'sp', it: at[sp.index] });
+      if (new Set(found.map((f) => f.n)).size >= 3) continue; // 목차 쪽
       for (const f of found) {
         if (seen.has(f.n) || !f.it?.transform) continue;
         seen.add(f.n);
@@ -710,7 +749,7 @@
       const els = p._pdf.box.querySelectorAll('.sc-pg');
       els.forEach((el, i) => out.push({ key: 'p' + (i + 1), top: el.offsetTop, label: L('{n}쪽', { n: i + 1 }) }));
       const { crop } = p._pdf;
-      for (const t of p._pdf.tracks) { const el = els[t.page]; if (el) out.push({ key: t.key, top: el.offsetTop + Math.min(1, Math.max(0, (t.y - crop.y0) / crop.h)) * el.offsetHeight - 12, label: 'Track ' + t.key.slice(1), page: t.page + 1 }); }
+      for (const t of p._pdf.tracks) { const el = els[t.page]; if (el) out.push({ key: t.key, top: el.offsetTop + Math.min(1, Math.max(0, (t.y - crop.y0) / crop.h)) * el.offsetHeight - 12, label: t.key === 'tsp' ? 'Special Track' : 'Track ' + t.key.slice(1), page: t.page + 1 }); }
     } else {
       p.querySelectorAll('h3').forEach((h) => out.push({ key: h.dataset.k || '', top: h.offsetTop, label: h.textContent }));
     }
@@ -721,7 +760,7 @@
     const A = anchors(p), B = anchors(o);
     const bTop = new Map(B.filter((x) => x.key).map((x) => [x.key, x.top]));
     const common = (t) => A.filter((x) => x.key[0] === t && bTop.has(x.key));
-    const T = common('p').length >= 2 ? 'p' : common('t').length >= 1 ? 't' : '';
+    const T = common('p').length >= 2 ? 'p' : common('t').length >= 1 ? 't' : common('c').length >= 1 ? 'c' : '';
     const maxO = o.scrollHeight - o.clientHeight;
     if (!T) return setTop(o, ratio(p) * maxO);
     const a = common(T);
@@ -767,11 +806,13 @@
     for (const k of ['a', 'b']) {
       const p = pane(k);
       if (!shown(p) || p.childElementCount < 2) continue;
-      const list = anchors(p).filter((x) => !p._pdf || x.key[0] === 't');
+      const all = anchors(p);
+      const pages = p._pdf ? p._pdf.pages.length : Math.max(0, ...all.filter((x) => x.key[0] === 'p').map((x) => +x.key.slice(1)));
+      const list = all.filter((x) => x.key[0] !== 'p');
       html += `<h4>${kindLabel(k)}</h4>`;
-      if (p._pdf) html += `<div class="row"><span>${L('쪽으로 가기')} (1–${p._pdf.pages.length})</span><input type="number" min="1" max="${p._pdf.pages.length}" inputmode="numeric" data-goto="${k}" aria-label="${L('쪽 번호')}"><button type="button" class="ghost-btn" data-v="goto" data-k="${k}">${L('이동')}</button></div>`;
+      if (pages) html += `<div class="row"><span>${L('쪽으로 가기')} (1–${pages})</span><input type="number" min="1" max="${pages}" inputmode="numeric" data-goto="${k}" aria-label="${L('쪽 번호')}"><button type="button" class="ghost-btn" data-v="goto" data-k="${k}">${L('이동')}</button></div>`;
       html += list.length ? list.map((x) => `<button type="button" class="it" data-jk="${k}" data-top="${Math.round(x.top)}"><span>${esc(x.label)}</span>${x.page ? `<small>${L('{n}쪽', { n: x.page })}</small>` : ''}</button>`).join('')
-        : p._pdf ? '' : `<div class="empty">${L('소제목이 없어요.')}</div>`;
+        : pages ? '' : `<div class="empty">${L('소제목이 없어요.')}</div>`;
     }
     const qs = V.quotes();
     if (qs.length) html += `<h4>${L('명대사')} ${qs.length}</h4>` + qs.map((q, i) => `<button type="button" class="it" data-jq="${i}"><span>${esc(q.text)}</span></button>`).join('');
@@ -826,8 +867,8 @@
     if (b.dataset.jk) { jump(pane(b.dataset.jk), +b.dataset.top); closePops(); }
     if (v === 'goto') {
       const k = b.dataset.k, p = pane(k), n = +dlg.querySelector(`[data-goto="${k}"]`).value;
-      const el = p._pdf?.box.querySelectorAll('.sc-pg')[n - 1];
-      if (el) { jump(p, el.offsetTop); closePops(); }
+      const el = p._pdf ? p._pdf.box.querySelectorAll('.sc-pg')[n - 1] : p.querySelector(`h3[data-k="p${n}"]`);
+      if (el) { jump(p, el.offsetTop); closePops(); } else toast(L('그 쪽을 찾지 못했어요.'));
     }
     if (b.dataset.jq) {
       const q = V.quotes()[+b.dataset.jq];
