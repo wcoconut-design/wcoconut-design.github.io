@@ -260,7 +260,7 @@
     const mk = (cls, tab, html) => { const d = document.createElement('div'); d.className = cls; d.dataset.vbtab = tab; if (html != null) d.innerHTML = html; return d; };
 
     // 숨길 칸 (작품 정보는 VOICE BOX에서 자동으로 채워요)
-    for (const id of ['inCircle', 'inArtist', 'inGenre', 'starSelectRow', 'progressSlider', 'inQR']) { const f = field(id); if (f) f.dataset.vbtab = 'hide'; }
+    for (const id of ['inCircle', 'inGenre', 'starSelectRow', 'progressSlider', 'inQR']) { const f = field(id); if (f) f.dataset.vbtab = 'hide'; }
 
     // 카드 언어 (카드에 찍히는 '스포일러 주의'·등급 글자)
     const langField = mk('field full', 'content', `<label id="vbLblCardLang">${UIL.cardLang}</label><div class="rating-row"><button type="button" class="rating-btn" data-cl="ko">한국어</button><button type="button" class="rating-btn" data-cl="ja">日本語</button></div>`);
@@ -272,7 +272,7 @@
     const order = {
       look: [field('layoutRow'), field('themeSelect'), field('fontSizeSlider'), field('colorGrid')],
       content: [mk('vb-h', 'content', tx.seen), field('ratingRow'), field('heartSelectRow'), switches, langField,
-        mk('vb-h', 'content', tx.words), field('inHeadline'), field('inTitle'), field('inReview'), mk('vb-note', 'content', tx.textNote), field('inReviewer')],
+        mk('vb-h', 'content', tx.words), field('inHeadline'), field('inTitle'), field('inArtist'), field('inReview'), mk('vb-note', 'content', tx.textNote), field('inReviewer')],
       cover: [field('thumbBox')],
     };
     for (const [tab, els] of Object.entries(order)) for (const el of els) if (el) { el.dataset.vbtab = tab; grid.insertBefore(el, end); }
