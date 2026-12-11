@@ -374,7 +374,8 @@ button.chip:hover { background: var(--line); }
 .sec-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
 .sec-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .sec-head .hint { font-size: 12px; color: var(--muted); }
-.review-box { width: 100%; min-height: 96px; border: 1px solid transparent; border-radius: 8px; padding: 8px 10px; margin: 0 -10px; width: calc(100% + 20px); background: transparent; line-height: 1.75; resize: vertical; font-size: 14px; }
+/* 칸 밖으로 넘치지 않게 감상 칸 안에 맞춰요 (예전엔 양옆으로 10px씩 넓혀서 마우스를 올리면 테두리가 칸 밖으로 나왔어요) */
+.review-box { display: block; width: 100%; min-height: 96px; border: 1px solid transparent; border-radius: 8px; padding: 8px 10px; margin: 0; background: transparent; line-height: 1.75; resize: vertical; font-size: 14px; }
 .review-box:hover { border-color: var(--line); }
 .review-box:focus { outline: none; border-color: var(--accent); background: var(--surface-2); }
 .review-box::placeholder { color: var(--muted); }

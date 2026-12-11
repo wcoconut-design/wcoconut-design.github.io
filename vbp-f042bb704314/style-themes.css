@@ -151,6 +151,8 @@
 [data-style="cute"] .hm-card, [data-style="cute"] .hm-kpi, [data-style="cute"] .list, [data-style="cute"] .set-group,
 [data-style="cute"] .stat-card, [data-style="cute"] .stat-body, [data-style="cute"] .review-card, [data-style="cute"] .buy-line:not(.empty), [data-style="cute"] .sel-bar
 { border: var(--bw) solid var(--ink) !important; border-radius: 20px !important; box-shadow: 3px 3px 0 var(--ink) !important; background: var(--surface) !important; }
+/* 테두리가 생기는 스타일에서는 내 감상 칸에 안쪽 여백을 줘서 글·입력칸이 테두리에 붙거나 넘치지 않게 해요 */
+[data-style="diary"] .review-card, [data-style="cute"] .review-card { padding: 14px 16px; }
 [data-style="cute"] .buy-line.empty { border: var(--bw) dashed var(--ink) !important; border-radius: 20px !important; }
 [data-style="cute"] .list.grid { border: none !important; box-shadow: none !important; background: transparent !important; }
 [data-style="cute"] .modal { border: var(--bw) solid var(--ink); border-radius: 24px; }
