@@ -260,7 +260,7 @@
     const mk = (cls, tab, html) => { const d = document.createElement('div'); d.className = cls; d.dataset.vbtab = tab; if (html != null) d.innerHTML = html; return d; };
 
     // 숨길 칸 (작품 정보는 VOICE BOX에서 자동으로 채워요)
-    for (const id of ['inCircle', 'inGenre', 'starSelectRow', 'progressSlider', 'inQR']) { const f = field(id); if (f) f.dataset.vbtab = 'hide'; }
+    for (const id of ['inCircle', 'starSelectRow', 'progressSlider', 'inQR']) { const f = field(id); if (f) f.dataset.vbtab = 'hide'; }
 
     // 카드 언어 (카드에 찍히는 '스포일러 주의'·등급 글자)
     const langField = mk('field full', 'content', `<label id="vbLblCardLang">${UIL.cardLang}</label><div class="rating-row"><button type="button" class="rating-btn" data-cl="ko">한국어</button><button type="button" class="rating-btn" data-cl="ja">日本語</button></div>`);
@@ -272,7 +272,7 @@
     const order = {
       look: [field('layoutRow'), field('longRow'), field('themeSelect'), field('fontRow'), field('fontSizeSlider'), field('colorGrid')],
       content: [mk('vb-h', 'content', tx.seen), field('ratingRow'), field('heartSelectRow'), switches, langField,
-        mk('vb-h', 'content', tx.words), field('inHeadline'), field('inTitle'), field('inArtist'), field('inReview'), mk('vb-note', 'content', tx.textNote), field('inReviewer')],
+        mk('vb-h', 'content', tx.words), field('inHeadline'), field('inTitle'), field('inArtist'), field('inGenre'), field('inReview'), mk('vb-note', 'content', tx.textNote), field('inReviewer')],
       cover: [field('thumbBox')],
     };
     for (const [tab, els] of Object.entries(order)) for (const el of els) if (el) { el.dataset.vbtab = tab; grid.insertBefore(el, end); }
@@ -396,13 +396,15 @@
     return new File([blob], 'cover', { type: blob.type || 'image/jpeg' });
   }
 
+  const defaultTags = () => (work?.tags || []).join(' · ');
   const defaultArtist = () => String(work?.actor || '').split(',').map((s) => s.trim()).filter(Boolean).join(', ');
   // 카드에서 고친 제목·성우명은 바로 기억해요 (대표 카드로 저장하지 않아도 다음에 열면 그대로).
   function rememberEdits() {
     if (!work) return;
-    const ct = ($('inTitle')?.value || '').trim(), ca = ($('inArtist')?.value || '').trim();
+    const ct = ($('inTitle')?.value || '').trim(), ca = ($('inArtist')?.value || '').trim(), cg = ($('inGenre')?.value || '').trim();
     const t0 = work.titleKo || work.title;
-    saveExtra({ cardTitle: ct && ct !== t0 ? ct : '', cardArtist: ca && ca !== defaultArtist() ? ca : '' });
+    // 태그: VOICE BOX 장르와 같으면 따로 안 남겨요(null). 지운 것도 기억해요('').
+    saveExtra({ cardTitle: ct && ct !== t0 ? ct : '', cardArtist: ca && ca !== defaultArtist() ? ca : '', cardTags: cg === defaultTags() ? null : cg });
   }
   function readExtra() { try { return JSON.parse(localStorage.getItem(extraKey) || '{}'); } catch { return {}; } }
   function saveExtra(patch) { try { localStorage.setItem(extraKey, JSON.stringify({ ...readExtra(), ...patch })); } catch {} }
@@ -419,7 +421,8 @@
     // 성우명: 카드에서 고친 이름이 있으면 그걸 써요 (제목처럼 작품마다 기억). 없으면 VOICE BOX 성우 정보 그대로.
     setInput('inArtist', ex0.cardArtist || defaultArtist());
     setInput('inCircle', work.circle);
-    setInput('inGenre', (work.tags || []).join(' · '));
+    // 태그: 카드에서 고친 게 있으면 그걸, 없으면 VOICE BOX 장르(태그) 그대로.
+    setInput('inGenre', typeof ex0.cardTags === 'string' ? ex0.cardTags : defaultTags());
     setInput('inReview', work.review);
     setInput('inQR', ex0.qrOff ? '' : work.url);
     if ($('vbQrOn')) $('vbQrOn').checked = !ex0.qrOff && !!work.url;
@@ -690,8 +693,8 @@
   })();
 
   // 다시 채우기: 카드에서 고쳐 둔 제목·성우명도 지우고 VOICE BOX 내용으로 되돌려요.
-  $('vbRefill').onclick = () => { $('vbMenu').hidden = true; if (confirm(MSG.refillAsk)) { saveExtra({ cardTitle: '', cardArtist: '' }); fill().catch((e) => say(e.message)); } };
-  for (const id of ['inTitle', 'inArtist']) $(id)?.addEventListener('input', () => { clearTimeout(rememberEdits.t); rememberEdits.t = setTimeout(rememberEdits, 400); });
+  $('vbRefill').onclick = () => { $('vbMenu').hidden = true; if (confirm(MSG.refillAsk)) { saveExtra({ cardTitle: '', cardArtist: '', cardTags: null }); fill().catch((e) => say(e.message)); } };
+  for (const id of ['inTitle', 'inArtist', 'inGenre']) $(id)?.addEventListener('input', () => { clearTimeout(rememberEdits.t); rememberEdits.t = setTimeout(rememberEdits, 400); });
 
   // 카드 메이커가 이전 작업을 불러온 뒤에 채웁니다.
   setTimeout(() => fill().catch((e) => say(e.message)), 50);

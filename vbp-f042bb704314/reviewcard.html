@@ -1015,7 +1015,7 @@ function drawPage1(ctx,W,H,layout,qrSize){
   if(v.genre){
     const gY=iY+38;
     ctx.font="600 14px "+CF();
-    const tags=v.genre.split(/[,，、·]/).map(s=>s.trim()).filter(Boolean).map(s=>s.startsWith("#")?s:"#"+s);
+    const tags=v.genre.split(/[,，、·]|\s+(?=#)/).map(s=>s.trim()).filter(Boolean).map(s=>s.startsWith("#")?s:"#"+s);
     let gX=rX;
     for(const tag of tags){
       const tw2=ctx.measureText(tag).width+16;
@@ -1126,7 +1126,7 @@ function getClassicLayout(){
   if(!titleLines.length)titleLines=[""];
   const hasArtist=!!(v.circle||v.artist);
   const hasRatings=(state.ageRating!=="\uc120\ud0dd\uc548\ud568")||(state.starRating!=="\uc120\ud0dd\uc548\ud568")||(state.eroRating!=="\uc120\ud0dd\uc548\ud568");
-  const tags=v.genre?v.genre.split(/[,，、·]/).map(s=>s.trim()).filter(Boolean):[];
+  const tags=v.genre?v.genre.split(/[,，、·]|\s+(?=#)/).map(s=>s.trim()).filter(Boolean):[];
   let infoH=titleLines.length*CL.titleLH;
   if(hasArtist)infoH+=CL.artistGap+CL.artistH;
   if(hasRatings)infoH+=CL.ratingsGap+CL.ratingsH;
