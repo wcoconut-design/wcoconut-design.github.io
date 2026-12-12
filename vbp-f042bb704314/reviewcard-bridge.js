@@ -270,7 +270,7 @@
 
     // 탭별로 순서대로 다시 놓아요 (칸은 그대로 옮기기만 해서 원래 기능은 같아요)
     const order = {
-      look: [field('layoutRow'), field('longRow'), field('themeSelect'), field('fontSizeSlider'), field('colorGrid')],
+      look: [field('layoutRow'), field('longRow'), field('themeSelect'), field('fontRow'), field('fontSizeSlider'), field('colorGrid')],
       content: [mk('vb-h', 'content', tx.seen), field('ratingRow'), field('heartSelectRow'), switches, langField,
         mk('vb-h', 'content', tx.words), field('inHeadline'), field('inTitle'), field('inArtist'), field('inReview'), mk('vb-note', 'content', tx.textNote), field('inReviewer')],
       cover: [field('thumbBox')],

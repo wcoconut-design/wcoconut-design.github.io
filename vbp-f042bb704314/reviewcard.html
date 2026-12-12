@@ -348,6 +348,12 @@ input[type=range]:hover::-moz-range-thumb,input[type=range]:active::-moz-range-t
           <button class="rating-btn" id="longSplit" onclick="setLongMode('split')">나누기</button>
         </div><div class="hint" id="longHint" style="font-size:11px;opacity:.7;margin-top:4px">리뷰가 길면 카드를 이 비율까지 늘리고, 넘치면 다음 장으로 넘겨요. 나누기는 지금 크기 그대로 여러 장이에요.</div></div>
         <div class="field full"><label for="themeSelect" id="lblTheme">테마</label><select id="themeSelect"></select></div>
+        <div class="field full"><label id="lblCardFont">글꼴</label><div class="rating-row" id="fontRow">
+          <button class="rating-btn" id="fontSans" onclick="setCardFont('sans')" style="font-family:Pretendard,sans-serif">고딕</button>
+          <button class="rating-btn" id="fontSerif" onclick="setCardFont('serif')" style="font-family:'Noto Serif KR','AppleMyungjo',serif">명조</button>
+          <button class="rating-btn" id="fontGangwon" onclick="setCardFont('gangwon')" style="font-family:'VB Gangwon',sans-serif">강원교육체</button>
+          <button class="rating-btn" id="fontRound" onclick="setCardFont('round')" style="font-family:'VB NanumSquareRound',sans-serif">둥근고딕</button>
+        </div></div>
         <div class="field full"><label id="lblThumb">썸네일</label>
           <div class="thumb-row">
             <div class="thumb-box" id="thumbBox" onclick="document.getElementById('fileInput').click()"><input type="file" id="fileInput" accept="image/*" style="display:none"><span id="thumbLabel">클릭하여 업로드</span><span class="thumb-hint" id="thumbHint">드래그 · 붙여넣기(Ctrl+V) 가능</span></div>
@@ -476,7 +482,7 @@ const I18N={
   ko:{
     title:"🎧 Voice Drama Review Card",
     sub:"플레이어 스타일 리뷰 카드 메이커",
-    layout:"카드 형태",layoutPlayer:"세로형 카드",layoutClassic:"가로형 카드",longLabel:"긴 리뷰",longGrow:"늘리기 9:16",longInsta:"인스타 4:5",longSplit:"나누기",longHint:"리뷰가 길면 카드를 이 비율까지 늘리고, 넘치면 다음 장으로 넘겨요. 나누기는 지금 크기 그대로 여러 장이에요.",
+    layout:"카드 형태",layoutPlayer:"세로형 카드",layoutClassic:"가로형 카드",longLabel:"긴 리뷰",cardFont:"글꼴",fontSans:"고딕",fontSerif:"명조",fontGangwon:"강원교육체",fontRound:"둥근고딕",longGrow:"늘리기 9:16",longInsta:"인스타 4:5",longSplit:"나누기",longHint:"리뷰가 길면 카드를 이 비율까지 늘리고, 넘치면 다음 장으로 넘겨요. 나누기는 지금 크기 그대로 여러 장이에요.",
     classicTitleLbl:"작품명",classicCircleLbl:"서클명",classicCvLbl:"CV.",
     theme:"테마",
     thumb:"썸네일",
@@ -519,7 +525,7 @@ const I18N={
   ja:{
     title:"🎧 Voice Drama Review Card",
     sub:"プレイヤー風レビューカードメーカー",
-    layout:"カードの形",layoutPlayer:"縦型カード",layoutClassic:"横型カード",longLabel:"長いレビュー",longGrow:"伸ばす 9:16",longInsta:"インスタ 4:5",longSplit:"分ける",longHint:"レビューが長いとカードをこの比率まで伸ばし、あふれた分は次の画像へ。「分ける」は今のサイズのまま複数枚です。",
+    layout:"カードの形",layoutPlayer:"縦型カード",layoutClassic:"横型カード",longLabel:"長いレビュー",cardFont:"フォント",fontSans:"ゴシック",fontSerif:"明朝",fontGangwon:"手書き風",fontRound:"丸ゴシック",longGrow:"伸ばす 9:16",longInsta:"インスタ 4:5",longSplit:"分ける",longHint:"レビューが長いとカードをこの比率まで伸ばし、あふれた分は次の画像へ。「分ける」は今のサイズのまま複数枚です。",
     classicTitleLbl:"作品名",classicCircleLbl:"サークル名",classicCvLbl:"CV.",
     theme:"テーマ",
     thumb:"サムネイル",
@@ -567,11 +573,43 @@ const THEME_MAP=Object.fromEntries(THEMES);
 // 밝은(어두운 글씨용) 테마 판정 — white 및 light:true 테마
 function isLightTheme(key){const t=THEME_MAP[key];return !!(t&&t.light);}
 const TEXT_COLORS=[{n:"자동",h:"auto"},{n:"순백",h:"#ffffff"},{n:"아이보리",h:"#faf8f0"},{n:"크림",h:"#fdf6e3"},{n:"연회색",h:"#d0d0d0"},{n:"실버",h:"#a8a8a8"},{n:"블랙",h:"#000000"},{n:"차콜",h:"#333333"},{n:"다크그레이",h:"#555555"},{n:"로즈핑크",h:"#f8b4c8"},{n:"피치",h:"#ffd4b8"},{n:"살몬",h:"#ff9a8b"},{n:"민트",h:"#a8e6cf"},{n:"스카이",h:"#87ceeb"},{n:"라벤더",h:"#c9b8f0"},{n:"골드",h:"#ffd700"},{n:"코랄",h:"#ff7f7f"},{n:"틸",h:"#5fbdbd"}];
-let state={themeKey:"frost",starRating:"5/5",eroRating:"❤ 4",ageRating:"R18",thumbUrl:null,thumbImg:null,originalImg:null,progress:0.55,reviewColor:"auto",showDate:false,spoiler:false,fontSize:24,qrUrl:"",cardLayout:"player",longMode:"grow"};
+let state={themeKey:"frost",starRating:"5/5",eroRating:"❤ 4",ageRating:"R18",thumbUrl:null,thumbImg:null,originalImg:null,progress:0.55,reviewColor:"auto",showDate:false,spoiler:false,fontSize:24,qrUrl:"",cardLayout:"player",longMode:"grow",cardFont:"sans"};
 
 const themeSelect=document.getElementById("themeSelect");
 THEMES.forEach(([k,t])=>{const o=document.createElement("option");o.value=k;o.textContent=t.name;themeSelect.appendChild(o);});
 themeSelect.addEventListener("change",e=>{state.themeKey=e.target.value;autoSave();updateAll();});
+// 카드 글꼴 (고딕·명조·강원교육체·둥근고딕) — 앱 테마에 쓰는 글꼴과 같아요
+const CARD_FONTS={
+  sans:{stack:"'Pretendard',sans-serif"},
+  serif:{stack:"'Noto Serif KR','Noto Serif JP','AppleMyungjo','Hiragino Mincho ProN',serif",css:"https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;600;700&family=Noto+Serif+JP:wght@400;500;600;700&display=swap"},
+  gangwon:{stack:"'VB Gangwon','Klee One',sans-serif",css:"https://fonts.googleapis.com/css2?family=Klee+One:wght@600&display=swap"},
+  round:{stack:"'VB NanumSquareRound','Zen Maru Gothic',sans-serif",css:"https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap"}
+};
+function cardFontKey(){return CARD_FONTS[state.cardFont]?state.cardFont:"sans";}
+function CF(){return CARD_FONTS[cardFontKey()].stack;}
+(function(){ // 앱 안 글꼴 파일 (PC: /app/fonts, 폰: fonts/)
+  const base=/\/reviewcard\//.test(location.pathname)?"../fonts/":"fonts/";
+  const st=document.createElement("style");
+  st.textContent="@font-face{font-family:'VB Gangwon';src:url('"+base+"gangwon-edu-all-bold.woff2') format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0020-007E,U+00A0-00FF,U+2010-2026,U+2030-2038,U+1100-11FF,U+3130-318F,U+AC00-D7A3}"+
+    "@font-face{font-family:'VB NanumSquareRound';src:url('"+base+"nanum-square-round-r.woff2') format('woff2');font-weight:100 599;font-display:swap;unicode-range:U+0020-007E,U+00A0-00FF,U+2010-2026,U+2030-2038,U+1100-11FF,U+3130-318F,U+AC00-D7A3}"+
+    "@font-face{font-family:'VB NanumSquareRound';src:url('"+base+"nanum-square-round-eb.woff2') format('woff2');font-weight:600 900;font-display:swap;unicode-range:U+0020-007E,U+00A0-00FF,U+2010-2026,U+2030-2038,U+1100-11FF,U+3130-318F,U+AC00-D7A3}";
+  document.head.appendChild(st);
+})();
+const _fontCss={};
+function useCardFontCss(k){const u=CARD_FONTS[k]&&CARD_FONTS[k].css;if(!u||_fontCss[u])return;_fontCss[u]=1;const l=document.createElement("link");l.rel="stylesheet";l.href=u;document.head.appendChild(l);}
+const _fontTried={};
+function cardText(){return ["inTitle","inArtist","inCircle","inGenre","inReview","inReviewer","inHeadline"].map(id=>{const e=document.getElementById(id);return e?e.value:"";}).join(" ")+" 0123456789:-./…";}
+// 글꼴 파일이 아직 안 왔으면 받아 온 뒤 다시 그려요
+function ensureCardFont(){
+  if(!document.fonts||!document.fonts.load)return Promise.resolve();
+  const k=cardFontKey();useCardFontCss(k);
+  const txt=cardText(),st=CF(),specs=["400","500","600","700"].map(w=>w+" 20px "+st);
+  let ok=true;try{ok=specs.every(f=>document.fonts.check(f,txt));}catch(e){}
+  if(ok)return Promise.resolve();
+  const key=k+"|"+txt;if(_fontTried[key])return Promise.resolve();_fontTried[key]=1;
+  return Promise.all(specs.map(f=>document.fonts.load(f,txt).catch(()=>{}))).then(()=>{if(cardFontKey()===k)renderPreview();});
+}
+function setCardFont(k){state.cardFont=CARD_FONTS[k]?k:"sans";autoSave();updateAll();ensureCardFont();}
 function setLongMode(m){state.longMode=m;pvPage=0;autoSave();updateAll();}
 function setCardLayout(m){state.cardLayout=m;pvPage=0;autoSave();autoResizeTextarea(reviewTA);updateAll();}
 let _previewRAF=null;function schedulePreview(){if(_previewRAF)return;_previewRAF=requestAnimationFrame(()=>{_previewRAF=null;renderPreview();});}
@@ -657,7 +695,7 @@ document.addEventListener("paste",e=>{
 // 에디터 본체 Undo/Redo (전체 state 스냅샷 기반)
 const _undoStack=[],_redoStack=[];let _undoTimer=null,_skipUndo=false;
 function captureEditorState(){
-  return JSON.stringify({themeKey:state.themeKey,starRating:state.starRating,eroRating:state.eroRating,ageRating:state.ageRating,progress:state.progress,reviewColor:state.reviewColor,showDate:state.showDate,spoiler:state.spoiler,fontSize:state.fontSize,qrUrl:state.qrUrl,cardLayout:state.cardLayout,longMode:state.longMode,
+  return JSON.stringify({themeKey:state.themeKey,starRating:state.starRating,eroRating:state.eroRating,ageRating:state.ageRating,progress:state.progress,reviewColor:state.reviewColor,showDate:state.showDate,spoiler:state.spoiler,fontSize:state.fontSize,qrUrl:state.qrUrl,cardLayout:state.cardLayout,longMode:state.longMode,cardFont:state.cardFont,
     title:document.getElementById("inTitle").value,circle:document.getElementById("inCircle").value,artist:document.getElementById("inArtist").value,genre:document.getElementById("inGenre").value,
     review:document.getElementById("inReview").value,reviewer:document.getElementById("inReviewer").value,headline:document.getElementById("inHeadline").value});
 }
@@ -671,7 +709,7 @@ function pushUndo(){
 function applyEditorState(json){
   _skipUndo=true;
   const d=JSON.parse(json);
-  state.themeKey=d.themeKey;state.starRating=d.starRating;state.eroRating=d.eroRating;state.ageRating=d.ageRating;state.progress=d.progress;state.reviewColor=d.reviewColor;state.showDate=d.showDate;state.spoiler=d.spoiler;state.fontSize=d.fontSize;state.qrUrl=d.qrUrl||"";if(d.cardLayout)state.cardLayout=d.cardLayout;if(d.longMode)state.longMode=d.longMode;
+  state.themeKey=d.themeKey;state.starRating=d.starRating;state.eroRating=d.eroRating;state.ageRating=d.ageRating;state.progress=d.progress;state.reviewColor=d.reviewColor;state.showDate=d.showDate;state.spoiler=d.spoiler;state.fontSize=d.fontSize;state.qrUrl=d.qrUrl||"";if(d.cardLayout)state.cardLayout=d.cardLayout;if(d.longMode)state.longMode=d.longMode;if(d.cardFont)state.cardFont=d.cardFont;
   document.getElementById("inTitle").value=d.title||"";document.getElementById("inCircle").value=d.circle||"";
   document.getElementById("inArtist").value=d.artist||"";document.getElementById("inGenre").value=d.genre||"";
   document.getElementById("inReview").value=d.review||"";document.getElementById("inReviewer").value=d.reviewer||"";
@@ -709,7 +747,7 @@ function setLanguage(lang){
   const d=I18N[lang],ie=d.ie;
   document.getElementById("headerTitle").textContent=d.title;document.getElementById("headerSub").textContent=d.sub;
   document.getElementById("lblLayout").textContent=d.layout;
-  for(const [id,k] of [["lblLong","longLabel"],["longGrow","longGrow"],["longInsta","longInsta"],["longSplit","longSplit"],["longHint","longHint"]]){const el=document.getElementById(id);if(el&&d[k])el.textContent=d[k];}
+  for(const [id,k] of [["lblCardFont","cardFont"],["fontSans","fontSans"],["fontSerif","fontSerif"],["fontGangwon","fontGangwon"],["fontRound","fontRound"],["lblLong","longLabel"],["longGrow","longGrow"],["longInsta","longInsta"],["longSplit","longSplit"],["longHint","longHint"]]){const el=document.getElementById(id);if(el&&d[k])el.textContent=d[k];}
   document.getElementById("layoutPlayerTxt").textContent=d.layoutPlayer;
   document.getElementById("layoutClassicTxt").textContent=d.layoutClassic;
   document.getElementById("lblTheme").textContent=d.theme;document.getElementById("lblThumb").textContent=d.thumb;
@@ -783,7 +821,7 @@ const LONG_RATIO={grow:16/9,insta:5/4};
 const LONG_MAX_PAGES=4;  // 넘치면 다음 장으로 (X는 한 글에 사진 4장)
 function getReviewLayout(){
   const c=_measureCtx,v=getV(),rvW=CARD_W-120,LH=reviewLH();
-  c.font="400 "+state.fontSize+"px 'Pretendard',sans-serif";
+  c.font="400 "+state.fontSize+"px "+CF();
   const allLines=wrapLines(c,v.review||"",rvW);
   const fH=footerH(),hl=headlineH();
   const base=TOP_H+REVIEW_PANEL_H;  // 960 (플레이어 480 + 리뷰칸 480) — 짧은 리뷰는 이 크기 그대로
@@ -847,7 +885,7 @@ function drawFooter(ctx,v,t,isL,unified,rvX,rvW,H,textEndY,fixedBottom){
   // fixedBottom=true면 카드 하단에 고정(리뷰 길이와 무관). 아니면 텍스트 끝 기준.
   let cy=fixedBottom ? H-PAGE_PAD_BOTTOM-(hasD?22:0)-(hasR?6:0) : textEndY+28;
   if(hasR){
-    ctx.font="500 16px 'Pretendard',sans-serif";
+    ctx.font="500 16px "+CF();
     if(unified)ctx.fillStyle=isL?"rgba(0,0,0,0.5)":"rgba(255,255,255,0.55)";
     else ctx.fillStyle="rgba(255,255,255,0.45)";
     ctx.textAlign="right";ctx.fillText(v.reviewer,rvX+rvW,cy);ctx.textAlign="left";
@@ -855,7 +893,7 @@ function drawFooter(ctx,v,t,isL,unified,rvX,rvW,H,textEndY,fixedBottom){
   }
   if(hasD){
     const now=new Date(),ds=now.getFullYear()+"."+(now.getMonth()+1).toString().padStart(2,"0")+"."+now.getDate().toString().padStart(2,"0");
-    ctx.font="500 13px 'Pretendard',sans-serif";
+    ctx.font="500 13px "+CF();
     if(unified)ctx.fillStyle=isL?"rgba(0,0,0,0.3)":"rgba(255,255,255,0.35)";
     else ctx.fillStyle="rgba(255,255,255,0.3)";
     ctx.textAlign="right";ctx.fillText(ds,rvX+rvW,cy);ctx.textAlign="left";
@@ -864,7 +902,7 @@ function drawFooter(ctx,v,t,isL,unified,rvX,rvW,H,textEndY,fixedBottom){
 
 function drawPageIndicator(ctx,W,H,t,cur,total){
   if(total<=1)return;
-  ctx.font="600 12px 'Pretendard',sans-serif";ctx.fillStyle=t.accent;ctx.globalAlpha=0.3;
+  ctx.font="600 12px "+CF();ctx.fillStyle=t.accent;ctx.globalAlpha=0.3;
   ctx.textAlign="center";ctx.fillText(cur+" / "+total,W/2,H-16);ctx.textAlign="left";ctx.globalAlpha=1;
 }
 
@@ -907,7 +945,7 @@ function drawQR(ctx,t,isL,x,y,size){
 function drawSpoiler(ctx,t,isL,unified,x,y){
   if(!state.spoiler)return;
   const bTxt=currentLang==="ja"?"⚠ ネタバレ注意":"⚠ 스포일러 주의";
-  ctx.font="700 13px 'Pretendard',sans-serif";
+  ctx.font="700 13px "+CF();
   const bw=ctx.measureText(bTxt).width+18,bh=24;
   drawRR(ctx,x,y,bw,bh,6);
   ctx.fillStyle="rgba(231,76,60,0.15)";ctx.fill();
@@ -937,7 +975,7 @@ function drawPage1(ctx,W,H,layout,qrSize){
     const img=state.thumbImg,sc=Math.max(itw/img.width,ith/img.height),sw=img.width*sc,sh=img.height*sc;
     ctx.drawImage(img,itx+(itw-sw)/2,ity+(ith-sh)/2,sw,sh);
   } else {
-    ctx.fillStyle=isL?"rgba(0,0,0,0.25)":"rgba(255,255,255,0.35)";ctx.font="500 16px 'Pretendard',sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("📷",itx+itw/2,ity+ith/2-12);ctx.font="500 13px 'Pretendard',sans-serif";ctx.fillText(currentLang==="ja"?"画像をアップロード":"이미지를 올려주세요",itx+itw/2,ity+ith/2+14);ctx.textAlign="left";ctx.textBaseline="alphabetic";
+    ctx.fillStyle=isL?"rgba(0,0,0,0.25)":"rgba(255,255,255,0.35)";ctx.font="500 16px "+CF();ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("📷",itx+itw/2,ity+ith/2-12);ctx.font="500 13px "+CF();ctx.fillText(currentLang==="ja"?"画像をアップロード":"이미지를 올려주세요",itx+itw/2,ity+ith/2+14);ctx.textAlign="left";ctx.textBaseline="alphabetic";
   }
   ctx.restore();
   drawRR(ctx,itx,ity,itw,ith,22);ctx.strokeStyle=isL?"rgba(0,0,0,0.04)":"rgba(0,0,0,0.1)";ctx.lineWidth=1;ctx.stroke();
@@ -945,10 +983,10 @@ function drawPage1(ctx,W,H,layout,qrSize){
   // 우측 플레이어 영역
   const rX=tx+tw+44,rW=W-rX-60,rCX=rX+rW/2;
   const tTop=ty+32;
-  ctx.font="700 32px 'Pretendard',sans-serif";ctx.fillStyle=t.text;ctx.textAlign="left";
+  ctx.font="700 32px "+CF();ctx.fillStyle=t.text;ctx.textAlign="left";
   const tl=drawWrap(ctx,v.title,rX,tTop,rW,40,2);
   const aT=tTop+(tl*40)+10;
-  ctx.font="500 20px 'Pretendard',sans-serif";ctx.fillStyle=t.sub;
+  ctx.font="500 20px "+CF();ctx.fillStyle=t.sub;
   let meta=[v.circle,v.artist].filter(s=>s&&s.trim()).join(" \u00b7 ");
   if(meta){
     if(ctx.measureText(meta).width>rW){while(meta.length>0&&ctx.measureText(meta+"...").width>rW){meta=meta.slice(0,-1);}meta+="...";}
@@ -957,7 +995,7 @@ function drawPage1(ctx,W,H,layout,qrSize){
   const iY=aT+38;
   const badge=state.ageRating;let sX=rX;
   if(badge!=="\uc120\ud0dd\uc548\ud568"){
-    ctx.font="700 12px 'Pretendard',sans-serif";
+    ctx.font="700 12px "+CF();
     const bt=currentLang==="ja"?I18N.ja.ratings[I18N.ko.ratings.indexOf(badge)]:badge;
     const bW=ctx.measureText(bt).width+16;drawRR(ctx,rX,iY-14,bW,22,11);
     if(badge==="\uc804\uc5f0\ub839")ctx.fillStyle="#2ecc71";
@@ -976,7 +1014,7 @@ function drawPage1(ctx,W,H,layout,qrSize){
   }
   if(v.genre){
     const gY=iY+38;
-    ctx.font="600 14px 'Pretendard',sans-serif";
+    ctx.font="600 14px "+CF();
     const tags=v.genre.split(/[,，、·]/).map(s=>s.trim()).filter(Boolean).map(s=>s.startsWith("#")?s:"#"+s);
     let gX=rX;
     for(const tag of tags){
@@ -994,7 +1032,7 @@ function drawPage1(ctx,W,H,layout,qrSize){
   drawRR(ctx,rX,bY,rW*prog,4,2);ctx.fillStyle=t.progressFill;ctx.fill();
   ctx.beginPath();ctx.arc(rX+rW*prog,bY+2,7,0,Math.PI*2);ctx.fillStyle=t.progressFill;ctx.fill();
   const dur=1200,cur=dur*prog,rem=dur-cur;
-  ctx.font="500 13px 'Pretendard',monospace,sans-serif";ctx.fillStyle=t.sub;
+  ctx.font="500 13px "+CF();ctx.fillStyle=t.sub;
   ctx.textAlign="left";ctx.fillText(formatTime(cur),rX,bY+24);
   ctx.textAlign="right";ctx.fillText("-"+formatTime(rem),rX+rW,bY+24);ctx.textAlign="left";
   const ctY=bY+70;ctx.fillStyle=t.ctrl;
@@ -1014,10 +1052,10 @@ function drawPage1(ctx,W,H,layout,qrSize){
   let cY=topH+REVIEW_GAP;
   if(v.headline){
     const hf=headlineFont();
-    ctx.font="700 "+hf+"px 'Pretendard',sans-serif";ctx.fillStyle=resolveHeadlineColor(t);
+    ctx.font="700 "+hf+"px "+CF();ctx.fillStyle=resolveHeadlineColor(t);
     drawWrap(ctx,v.headline,rvX,cY,rvW,hf+8,1);cY+=hf+16;
   }
-  ctx.font="400 "+state.fontSize+"px 'Pretendard',sans-serif";
+  ctx.font="400 "+state.fontSize+"px "+CF();
   ctx.fillStyle=unified?resolveReviewColor(!isL,t,isL):resolveReviewColor(true,t,isL);
   const pLines=layout.lines.slice(pg.start,pg.start+pg.count);
   for(let i=0;i<pLines.length;i++)ctx.fillText(pLines[i],rvX,cY+i*reviewLH());
@@ -1051,7 +1089,7 @@ function drawContPage(ctx,W,H,layout,pageIdx){
   ctx.beginPath();ctx.moveTo(80,0);ctx.lineTo(W-80,0);ctx.stroke();ctx.globalAlpha=1;
   // 연속 페이지 상단에 작품 제목 반복 표시
   if(v.title){
-    ctx.font="500 13px 'Pretendard',sans-serif";ctx.fillStyle=t.accent;ctx.globalAlpha=0.4;
+    ctx.font="500 13px "+CF();ctx.fillStyle=t.accent;ctx.globalAlpha=0.4;
     let contTitle=v.title;if(ctx.measureText(contTitle).width>W-200){while(contTitle.length>0&&ctx.measureText(contTitle+"...").width>W-200)contTitle=contTitle.slice(0,-1);contTitle+="...";}
     ctx.textAlign="center";ctx.fillText(contTitle,W/2,24);ctx.textAlign="left";ctx.globalAlpha=1;
   }
@@ -1059,7 +1097,7 @@ function drawContPage(ctx,W,H,layout,pageIdx){
   ctx.font="700 48px Georgia,serif";ctx.fillStyle=t.accent;ctx.globalAlpha=unified?0.6:0.35;
   ctx.textBaseline="top";ctx.fillText("\u201c",rvX-4,CONT_TOP_PAD-56);ctx.textBaseline="alphabetic";ctx.globalAlpha=1;
   let cY=CONT_TOP_PAD;
-  ctx.font="400 "+state.fontSize+"px 'Pretendard',sans-serif";
+  ctx.font="400 "+state.fontSize+"px "+CF();
   ctx.fillStyle=unified?resolveReviewColor(!isL,t,isL):resolveReviewColor(true,t,isL);
   const pLines=layout.lines.slice(pg.start,pg.start+pg.count);
   for(let i=0;i<pLines.length;i++)ctx.fillText(pLines[i],rvX,cY+i*reviewLH());
@@ -1082,7 +1120,7 @@ function getClassicLayout(){
   const W=CL.W,PAD=CL.PAD,G=CL.G,leftW=CL.leftW;
   const rightX=PAD+leftW+G, rightW=W-PAD-rightX;
   const coverH=Math.round(leftW*CL.coverRatio);
-  c.font="700 30px 'Pretendard',sans-serif";
+  c.font="700 30px "+CF();
   let titleLines=v.title?wrapLines(c,v.title,leftW-30):[""];
   if(titleLines.length>2){titleLines=titleLines.slice(0,2);titleLines[1]=titleLines[1].slice(0,-1)+"\u2026";}
   if(!titleLines.length)titleLines=[""];
@@ -1100,14 +1138,14 @@ function getClassicLayout(){
   const contW=(W-PAD*2)-ip*2;
   const review=v.review||"";
   const hlFont=headlineFont(),hlLH=hlFont+8;
-  c.font="700 "+hlFont+"px 'Pretendard',sans-serif";
+  c.font="700 "+hlFont+"px "+CF();
   const hlLines=v.headline?wrapLines(c,v.headline,rvWnarrow):[];
   const headlineH=hlLines.length?hlLines.length*hlLH+14:0;
   const spoilerH=state.spoiler?34:0;
   const footerH=(v.reviewer?28:0)+(state.showDate?22:0);
   const bottomZoneH=footerH, bottomGap=bottomZoneH?22:0;
   // 1페이지 줄(좁은 폭, 오프셋 추적)
-  c.font="400 "+state.fontSize+"px 'Pretendard',sans-serif";
+  c.font="400 "+state.fontSize+"px "+CF();
   const narrow=wrapLinesOff(c,review,rvWnarrow);
   // 1페이지 기본(20줄) 높이
   const overheadP1=ip*2+spoilerH+bottomGap+bottomZoneH;
@@ -1160,7 +1198,7 @@ function drawClassicBG(ctx,W,H,t,isL){
   ctx.restore();
 }
 function drawClassicSpoiler(ctx,t,isL,bx,bw,ip,ty){
-  ctx.font="700 13px 'Pretendard',sans-serif";
+  ctx.font="700 13px "+CF();
   const bTxt=currentLang==="ja"?"\u26a0 \u30cd\u30bf\u30d0\u30ec\u6ce8\u610f":"\u26a0 \uc2a4\ud3ec\uc77c\ub7ec \uc8fc\uc758";
   const bw2=ctx.measureText(bTxt).width+18;
   drawSpoiler(ctx,t,isL,true,bx+bw-ip-bw2,ty);
@@ -1168,8 +1206,8 @@ function drawClassicSpoiler(ctx,t,isL,bx,bw,ip,ty){
 function drawClassicFooter(ctx,v,t,isL,rx,rw,ip,boxBottom){
   if(!(v.reviewer||state.showDate))return;
   let fy=boxBottom;
-  if(state.showDate){const now=new Date(),ds=now.getFullYear()+"."+(now.getMonth()+1).toString().padStart(2,"0")+"."+now.getDate().toString().padStart(2,"0");ctx.font="500 14px 'Pretendard',sans-serif";ctx.fillStyle=isL?"rgba(0,0,0,0.35)":"rgba(255,255,255,0.4)";ctx.textAlign="right";ctx.fillText(ds,rx+rw-ip,fy);ctx.textAlign="left";fy-=22;}
-  if(v.reviewer){ctx.font="600 17px 'Pretendard',sans-serif";ctx.fillStyle=isL?"rgba(0,0,0,0.5)":"rgba(255,255,255,0.6)";ctx.textAlign="right";ctx.fillText(v.reviewer,rx+rw-ip,fy);ctx.textAlign="left";}
+  if(state.showDate){const now=new Date(),ds=now.getFullYear()+"."+(now.getMonth()+1).toString().padStart(2,"0")+"."+now.getDate().toString().padStart(2,"0");ctx.font="500 14px "+CF();ctx.fillStyle=isL?"rgba(0,0,0,0.35)":"rgba(255,255,255,0.4)";ctx.textAlign="right";ctx.fillText(ds,rx+rw-ip,fy);ctx.textAlign="left";fy-=22;}
+  if(v.reviewer){ctx.font="600 17px "+CF();ctx.fillStyle=isL?"rgba(0,0,0,0.5)":"rgba(255,255,255,0.6)";ctx.textAlign="right";ctx.fillText(v.reviewer,rx+rw-ip,fy);ctx.textAlign="left";}
 }
 function drawClassicCard(ctx,W,H,L,pageIdx){
   pageIdx=pageIdx||0;
@@ -1183,10 +1221,10 @@ function drawClassicCard(ctx,W,H,L,pageIdx){
     ctx.font="700 56px Georgia,serif";ctx.fillStyle=t.accent;ctx.globalAlpha=0.5;ctx.textBaseline="top";ctx.fillText("\u201c",bx+ip-8,by+10);ctx.textBaseline="alphabetic";ctx.globalAlpha=1;
     let ty=by+ip;
     // 헤더 행: 제목 반복(중앙) + 스포일러(우측)
-    if(v.title){ctx.font="500 14px 'Pretendard',sans-serif";ctx.fillStyle=t.accent;ctx.globalAlpha=0.45;let ct=v.title;if(ctx.measureText(ct).width>bw-260){while(ct.length&&ctx.measureText(ct+"\u2026").width>bw-260)ct=ct.slice(0,-1);ct+="\u2026";}ctx.textAlign="center";ctx.textBaseline="top";ctx.fillText(ct,bx+bw/2,ty+2);ctx.textAlign="left";ctx.textBaseline="alphabetic";ctx.globalAlpha=1;}
+    if(v.title){ctx.font="500 14px "+CF();ctx.fillStyle=t.accent;ctx.globalAlpha=0.45;let ct=v.title;if(ctx.measureText(ct).width>bw-260){while(ct.length&&ctx.measureText(ct+"\u2026").width>bw-260)ct=ct.slice(0,-1);ct+="\u2026";}ctx.textAlign="center";ctx.textBaseline="top";ctx.fillText(ct,bx+bw/2,ty+2);ctx.textAlign="left";ctx.textBaseline="alphabetic";ctx.globalAlpha=1;}
     if(state.spoiler)drawClassicSpoiler(ctx,t,isL,bx,bw,ip,ty);
     if(L.contHeaderH)ty+=L.contHeaderH;
-    ctx.font="400 "+state.fontSize+"px 'Pretendard',sans-serif";ctx.fillStyle=resolveReviewColor(!isL,t,isL);
+    ctx.font="400 "+state.fontSize+"px "+CF();ctx.fillStyle=resolveReviewColor(!isL,t,isL);
     const pLines=L.contLines.slice(pg.start,pg.start+pg.count);
     for(let i=0;i<pLines.length;i++)ctx.fillText(pLines[i],bx+ip,ty+state.fontSize+i*L.reviewLH);
     drawClassicFooter(ctx,v,t,isL,bx,bw,ip,by+bh-ip);
@@ -1198,17 +1236,17 @@ function drawClassicCard(ctx,W,H,L,pageIdx){
   const coverH=L.coverH, r=18, iy=PAD;
   ctx.save();drawRR(ctx,lx,iy,lw,coverH,r);ctx.clip();
   if(state.thumbImg){const img=state.thumbImg,sc=Math.max(lw/img.width,coverH/img.height),sw=img.width*sc,sh=img.height*sc;ctx.drawImage(img,lx+(lw-sw)/2,iy+(coverH-sh)/2,sw,sh);}
-  else{ctx.fillStyle=isL?"rgba(0,0,0,0.06)":"rgba(255,255,255,0.08)";ctx.fillRect(lx,iy,lw,coverH);ctx.fillStyle=isL?"rgba(0,0,0,0.3)":"rgba(255,255,255,0.4)";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="500 22px 'Pretendard',sans-serif";ctx.fillText("\ud83d\udcf7",lx+lw/2,iy+coverH/2-14);ctx.font="500 14px 'Pretendard',sans-serif";ctx.fillText(currentLang==="ja"?"\u753b\u50cf\u3092\u30a2\u30c3\u30d7\u30ed\u30fc\u30c9":"\uc774\ubbf8\uc9c0\ub97c \uc62c\ub824\uc8fc\uc138\uc694",lx+lw/2,iy+coverH/2+16);ctx.textAlign="left";ctx.textBaseline="alphabetic";}
+  else{ctx.fillStyle=isL?"rgba(0,0,0,0.06)":"rgba(255,255,255,0.08)";ctx.fillRect(lx,iy,lw,coverH);ctx.fillStyle=isL?"rgba(0,0,0,0.3)":"rgba(255,255,255,0.4)";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="500 22px "+CF();ctx.fillText("\ud83d\udcf7",lx+lw/2,iy+coverH/2-14);ctx.font="500 14px "+CF();ctx.fillText(currentLang==="ja"?"\u753b\u50cf\u3092\u30a2\u30c3\u30d7\u30ed\u30fc\u30c9":"\uc774\ubbf8\uc9c0\ub97c \uc62c\ub824\uc8fc\uc138\uc694",lx+lw/2,iy+coverH/2+16);ctx.textAlign="left";ctx.textBaseline="alphabetic";}
   ctx.restore();
   drawRR(ctx,lx,iy,lw,coverH,r);ctx.strokeStyle=isL?"rgba(0,0,0,0.1)":"rgba(255,255,255,0.16)";ctx.lineWidth=1.5;ctx.stroke();
   let cy=iy+coverH+CL.gapCover;
   ctx.textBaseline="top";
-  ctx.font="700 30px 'Pretendard',sans-serif";ctx.fillStyle=t.text;
+  ctx.font="700 30px "+CF();ctx.fillStyle=t.text;
   for(let i=0;i<L.titleLines.length;i++)ctx.fillText(L.titleLines[i],lx,cy+i*CL.titleLH);
   let iy2=cy+L.titleLines.length*CL.titleLH;
   if(L.hasArtist){
     iy2+=CL.artistGap;
-    ctx.font="500 18px 'Pretendard',sans-serif";ctx.fillStyle=t.sub;
+    ctx.font="500 18px "+CF();ctx.fillStyle=t.sub;
     let meta=[v.circle,v.artist].filter(s=>s&&s.trim()).join(" \u00b7 ");
     if(ctx.measureText(meta).width>lw){while(meta.length&&ctx.measureText(meta+"\u2026").width>lw)meta=meta.slice(0,-1);meta+="\u2026";}
     ctx.fillText(meta,lx,iy2);iy2+=CL.artistH;
@@ -1217,7 +1255,7 @@ function drawClassicCard(ctx,W,H,L,pageIdx){
   if(L.hasRatings){
     iy2+=CL.ratingsGap;let mx=lx;const my=iy2+15;
     if(state.ageRating!=="\uc120\ud0dd\uc548\ud568"){
-      ctx.font="700 13px 'Pretendard',sans-serif";
+      ctx.font="700 13px "+CF();
       const bt=currentLang==="ja"?I18N.ja.ratings[I18N.ko.ratings.indexOf(state.ageRating)]:state.ageRating;
       const bW=ctx.measureText(bt).width+18;drawRR(ctx,mx,my-13,bW,24,12);
       ctx.fillStyle=state.ageRating==="\uc804\uc5f0\ub839"?"#2ecc71":state.ageRating==="R15"?"#e67e22":"#e74c3c";ctx.fill();
@@ -1228,7 +1266,7 @@ function drawClassicCard(ctx,W,H,L,pageIdx){
     iy2+=CL.ratingsH;
   }
   if(L.tags.length){
-    iy2+=CL.genreGap;const gy=iy2;let gx=lx;ctx.font="600 14px 'Pretendard',sans-serif";
+    iy2+=CL.genreGap;const gy=iy2;let gx=lx;ctx.font="600 14px "+CF();
     for(let tag of L.tags){tag=tag.startsWith("#")?tag:"#"+tag;const tw=ctx.measureText(tag).width+18;if(gx+tw>lx+lw)break;drawRR(ctx,gx,gy,tw,26,13);ctx.fillStyle=isL?"rgba(0,0,0,0.06)":hexToRgba(t.accent,0.15);ctx.fill();ctx.fillStyle=t.accent;ctx.textBaseline="middle";ctx.fillText(tag,gx+9,gy+13);ctx.textBaseline="alphabetic";gx+=tw+7;}
     iy2+=CL.genreH;
   }
@@ -1238,7 +1276,7 @@ function drawClassicCard(ctx,W,H,L,pageIdx){
   drawRR(ctx,lx,py,lw*prog,5,2.5);ctx.fillStyle=t.progressFill;ctx.fill();
   ctx.beginPath();ctx.arc(lx+lw*prog,py+2.5,8,0,Math.PI*2);ctx.fillStyle=t.progressFill;ctx.fill();
   const dur=1200,cur=dur*prog,rem=dur-cur;
-  ctx.font="500 15px 'Pretendard',monospace,sans-serif";ctx.fillStyle=t.sub;
+  ctx.font="500 15px "+CF();ctx.fillStyle=t.sub;
   ctx.textAlign="left";ctx.fillText(formatTime(cur),lx,py+28);
   ctx.textAlign="right";ctx.fillText("-"+formatTime(rem),lx+lw,py+28);ctx.textAlign="left";
   const ctY=py+CL.progH+34, ccx=lx+lw/2;
@@ -1253,8 +1291,8 @@ function drawClassicCard(ctx,W,H,L,pageIdx){
   ctx.font="700 56px Georgia,serif";ctx.fillStyle=t.accent;ctx.globalAlpha=0.5;ctx.textBaseline="top";ctx.fillText("\u201c",rx+ip-8,ry+10);ctx.textBaseline="alphabetic";ctx.globalAlpha=1;
   let ty=ry+ip;
   if(state.spoiler){drawClassicSpoiler(ctx,t,isL,rx,rw,ip,ty);ty+=L.spoilerH;}
-  if(L.hlLines.length){ctx.font="700 "+L.hlFont+"px 'Pretendard',sans-serif";ctx.fillStyle=resolveHeadlineColor(t);for(let i=0;i<L.hlLines.length;i++)ctx.fillText(L.hlLines[i],rx+ip,ty+i*L.hlLH+L.hlFont);ty+=L.headlineH;}
-  ctx.font="400 "+state.fontSize+"px 'Pretendard',sans-serif";ctx.fillStyle=resolveReviewColor(!isL,t,isL);
+  if(L.hlLines.length){ctx.font="700 "+L.hlFont+"px "+CF();ctx.fillStyle=resolveHeadlineColor(t);for(let i=0;i<L.hlLines.length;i++)ctx.fillText(L.hlLines[i],rx+ip,ty+i*L.hlLH+L.hlFont);ty+=L.headlineH;}
+  ctx.font="400 "+state.fontSize+"px "+CF();ctx.fillStyle=resolveReviewColor(!isL,t,isL);
   for(let i=0;i<L.p1Lines.length;i++)ctx.fillText(L.p1Lines[i],rx+ip,ty+state.fontSize+i*L.reviewLH);
   drawClassicFooter(ctx,v,t,isL,rx,rw,ip,ry+rh-ip);
   if(total>1)drawPageIndicator(ctx,W,H,t,pageIdx+1,total);
@@ -1267,6 +1305,7 @@ let pvPage=0,pvLayout=null;
  * 페이지 네비게이션 UI, 오버플로 경고, 내보내기 버튼 텍스트를 갱신한다.
  */
 function renderPreview(precomputedLayout){
+  try{ensureCardFont();}catch(e){}
   const c=document.getElementById("preview");
   if(state.cardLayout==="classic"){
     const layout=getClassicLayout();pvLayout=layout;
@@ -1315,6 +1354,7 @@ function updateAll(){
   themeSelect.value=state.themeKey;
   document.getElementById("layoutPlayer").className="rating-btn layout-btn"+(state.cardLayout==="player"?" active-none":"");
   document.getElementById("layoutClassic").className="rating-btn layout-btn"+(state.cardLayout==="classic"?" active-none":"");
+  for(const [id,m] of [["fontSans","sans"],["fontSerif","serif"],["fontGangwon","gangwon"],["fontRound","round"]]){const b=document.getElementById(id);if(b)b.className="rating-btn"+(cardFontKey()===m?" active-none":"");}
   for(const [id,m] of [["longGrow","grow"],["longInsta","insta"],["longSplit","split"]]){const b=document.getElementById(id);if(b)b.className="rating-btn"+(longMode()===m?" active-none":"");}
   document.getElementById("ratingRow").querySelectorAll(".rating-btn").forEach((b,i)=>{const v=I18N.ko.ratings[i];let c="rating-btn";if(v===state.ageRating){if(v==="\uc120\ud0dd\uc548\ud568")c+=" active-none";else if(v==="\uc804\uc5f0\ub839")c+=" active-all";else if(v==="R15")c+=" active-r15";else if(v==="R18")c+=" active-r18";}b.className=c;});
   document.getElementById("starSelectRow").querySelectorAll(".rating-btn").forEach((b,i)=>b.className="rating-btn"+(I18N.ko.stars[i]===state.starRating?" active-none":""));
@@ -2713,7 +2753,7 @@ let _saveTimer=null;
 function autoSave(){
   clearTimeout(_saveTimer);
   _saveTimer=setTimeout(()=>{
-    const d={themeKey:state.themeKey,starRating:state.starRating,eroRating:state.eroRating,ageRating:state.ageRating,progress:state.progress,reviewColor:state.reviewColor,showDate:state.showDate,spoiler:state.spoiler,fontSize:state.fontSize,qrUrl:state.qrUrl,cardLayout:state.cardLayout,longMode:state.longMode,
+    const d={themeKey:state.themeKey,starRating:state.starRating,eroRating:state.eroRating,ageRating:state.ageRating,progress:state.progress,reviewColor:state.reviewColor,showDate:state.showDate,spoiler:state.spoiler,fontSize:state.fontSize,qrUrl:state.qrUrl,cardLayout:state.cardLayout,longMode:state.longMode,cardFont:state.cardFont,
       title:document.getElementById("inTitle").value,circle:document.getElementById("inCircle").value,artist:document.getElementById("inArtist").value,genre:document.getElementById("inGenre").value,
       review:document.getElementById("inReview").value,reviewer:document.getElementById("inReviewer").value,headline:document.getElementById("inHeadline").value,lang:currentLang};
     try{localStorage.setItem(SAVE_KEY,JSON.stringify(d));}catch(e){}
@@ -2725,7 +2765,7 @@ function autoLoad(){
     const d=JSON.parse(raw);
     if(d.themeKey)state.themeKey=d.themeKey;
     if(d.cardLayout)state.cardLayout=d.cardLayout;
-    if(d.longMode)state.longMode=d.longMode;
+    if(d.longMode)state.longMode=d.longMode;if(d.cardFont)state.cardFont=d.cardFont;
     if(d.starRating)state.starRating=d.starRating;
     if(d.eroRating)state.eroRating=d.eroRating;
     if(d.ageRating)state.ageRating=d.ageRating;
@@ -2748,7 +2788,7 @@ function autoLoad(){
 function resetAll(){
   if(!confirm(I18N[currentLang].resetConfirm))return;
   localStorage.removeItem(SAVE_KEY);
-  state={themeKey:"frost",starRating:"5/5",eroRating:"❤ 4",ageRating:"R18",thumbUrl:null,thumbImg:null,originalImg:null,progress:0.55,reviewColor:"auto",showDate:false,spoiler:false,fontSize:24,qrUrl:"",cardLayout:"player",longMode:"grow"};
+  state={themeKey:"frost",starRating:"5/5",eroRating:"❤ 4",ageRating:"R18",thumbUrl:null,thumbImg:null,originalImg:null,progress:0.55,reviewColor:"auto",showDate:false,spoiler:false,fontSize:24,qrUrl:"",cardLayout:"player",longMode:"grow",cardFont:"sans"};
   document.getElementById("inTitle").value="";document.getElementById("inCircle").value="";
   document.getElementById("inArtist").value="";document.getElementById("inGenre").value="";
   document.getElementById("inReview").value="";document.getElementById("inReviewer").value="";
@@ -2770,7 +2810,7 @@ setLanguage(currentLang);
 autoResizeTextarea(reviewTA);
 autoSave();
 // 웹폰트(Pretendard) 로드 완료 후 캔버스 재렌더 — 폴백 폰트로 그려진 첫 화면 교정
-if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>renderPreview());
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{renderPreview();ensureCardFont();});
 </script><script type="module" src="local-api.js"></script>
 <script defer src="reviewcard-bridge.js"></script>
 </body></html>
