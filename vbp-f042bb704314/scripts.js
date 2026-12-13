@@ -83,6 +83,18 @@
 .sc-panes[data-l=a] .sc-pane[data-k=b], .sc-panes[data-l=b] .sc-pane[data-k=a] { display: none; }
 .sc-lab { position: sticky; top: 0; left: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; color: var(--sc-acc); background: var(--sc-bar); border-bottom: 1px solid color-mix(in srgb, var(--sc-ink) 12%, transparent); }
 .sc-lab select { min-width: 0; flex: 1; font-size: 12px; border: 1px solid color-mix(in srgb, var(--sc-ink) 18%, transparent); border-radius: 6px; background: var(--sc-bg); color: var(--sc-ink); padding: 3px 6px; }
+.sc-lb { flex: none; border: none; background: none; color: var(--sc-acc); font: inherit; font-size: 13px; padding: 2px 6px; border-radius: 6px; cursor: pointer; }
+.sc-lb[hidden] { display: none; }
+.sc-lb:hover { background: color-mix(in srgb, var(--sc-acc) 12%, transparent); }
+.sc-ed { display: block; margin: 4px 0 8px; }
+.sc-ed textarea { display: block; width: 100%; min-height: 2.6em; resize: none; overflow: hidden; font: inherit; line-height: inherit; color: var(--sc-ink); background: var(--sc-bg); border: 2px solid var(--sc-acc); border-radius: 8px; padding: 6px 8px; box-sizing: border-box; }
+.sc-edb { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 6px; font-size: 12px; }
+.sc-edb span { margin-right: auto; color: var(--sc-mute); }
+.sc-edb button { font-size: 13px; padding: 6px 14px; }
+.sc-fd { display: grid; gap: 6px; padding: 6px 16px; }
+.sc-fd input { height: 38px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); padding: 0 10px; font-size: 16px; }
+.sc-fc { flex: 1; font-size: 13px; color: var(--muted); }
+.sc-fh { margin: 2px 16px 10px; font-size: 12px; color: var(--muted); }
 .sc-lab span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--sc-mute); }
 .sc-txt { max-width: 40em; margin: 0 auto; padding: 20px clamp(14px, 4vw, 36px) 40vh; font-size: var(--sc-fs, 17px); line-height: var(--sc-lh, 1.9); overflow-wrap: anywhere; }
 /* 글꼴: 테마(앱 디자인 글꼴) · 고딕 · 명조 · 강원. 폰에는 한국어 명조가 없어서 필요한 글꼴은 그때 불러와요. */
@@ -336,6 +348,8 @@
     if (!g) return;
     const dlg = dialog('scEdit');
     const st = { cat: g.cat, title: g.title, asScript: g.asScript, files: g.idx.map((i) => ({ ...w.scripts[i], _i: i })) };
+    const pre = new Map();
+    for (const f of st.files) fileBlob(f.src).then((b) => pre.set(f.src, b), () => {});
     const keepInputs = () => {
       const t = dlg.querySelector('#scTitle3'); if (t) st.title = t.value;
       const c = dlg.querySelector('#scAsScript'); if (c) st.asScript = c.checked;
@@ -347,12 +361,13 @@
           <div class="sc-fr"><span>${L('종류')}</span>${segHtml('cat', st.cat, [['script', L('대본')], ['extra', L('부록')]])}</div>
           <label class="sc-fr"><span>${L('제목')}</span><input id="scTitle3" value="${esc(st.title)}" placeholder="${L('선택 · 예: 本編, 二人の朝ごはん')}"></label>
           ${st.cat === 'extra' ? `<label class="sc-check"><input type="checkbox" id="scAsScript"${st.asScript ? ' checked' : ''}> ${L('대본처럼 보기 (이름: 말 을 화자로 표시)')}</label>` : ''}
-          <div class="sc-files">${st.files.length ? st.files.map((f) => `<div class="sc-fl"><span class="sc-k ${f.kind}">${kindLabel(f.kind)}</span><input data-fname="${f._i}" value="${esc(niceName(f.name))}" aria-label="${L('파일 이름')}"><button type="button" class="link-btn danger-link" data-fdel="${f._i}">${L('빼기')}</button></div>`).join('') : `<p class="sc-hint">${L('저장하면 이 묶음이 없어져요.')}</p>`}</div>
+          <div class="sc-files">${st.files.length ? st.files.map((f) => `<div class="sc-fl"><span class="sc-k ${f.kind}">${kindLabel(f.kind)}</span><input data-fname="${f._i}" value="${esc(niceName(f.name))}" aria-label="${L('파일 이름')}"><button type="button" class="link-btn" data-fdl="${f._i}" aria-label="${L('내려받기')}" title="${L('내려받기')}">⤓</button><button type="button" class="link-btn danger-link" data-fdel="${f._i}">${L('빼기')}</button></div>`).join('') : `<p class="sc-hint">${L('저장하면 이 묶음이 없어져요.')}</p>`}</div>
           <div class="sc-add"><button type="button" class="ghost-btn" data-fadd="a">${L('+ 원문')}</button><button type="button" class="ghost-btn" data-fadd="b">${L('+ 번역')}</button></div>
         </div>
         <div class="m-foot"><span class="spacer"></span><button type="button" class="ghost-btn" data-close>${L('취소')}</button><button type="button" class="primary-btn" id="scEditSave">${L('저장')}</button></div></form>`;
       dlg.querySelectorAll('[data-cat]').forEach((x) => (x.onclick = () => { keepInputs(); st.cat = x.dataset.cat; draw(); }));
       dlg.querySelectorAll('[data-close]').forEach((x) => (x.onclick = () => dlg.close()));
+      dlg.querySelectorAll('[data-fdl]').forEach((x) => (x.onclick = () => { const f = st.files.find((y) => y._i === +x.dataset.fdl); if (f) downloadFile(f, pre.get(f.src)); }));
       dlg.querySelectorAll('[data-fdel]').forEach((x) => (x.onclick = () => { if (!twoStep(x, L('빼기'))) return; keepInputs(); st.files = st.files.filter((f) => f._i !== +x.dataset.fdel); draw(); }));
       dlg.querySelectorAll('[data-fadd]').forEach((x) => (x.onclick = async () => { keepInputs(); const r = await apply(); if (r !== false) openAdd(workOf(w.id) || w, { cat: st.cat, title: st.title.trim(), kind: x.dataset.fadd }); }));
       dlg.querySelector('#scEditSave').onclick = async () => { keepInputs(); if ((await apply()) !== false) toast(L('저장했어요.')); };
@@ -441,18 +456,21 @@
         <div class="sc-title" id="scTitle"></div>
         <div class="sc-grp" role="group" aria-label="${L('보기')}"><button type="button" data-l="ab">${L('나란히')}</button><button type="button" data-l="a">${L('원문')}</button><button type="button" data-l="b">${L('번역')}</button></div>
         <button type="button" class="ghost-btn sc-ib" data-v="toc" aria-label="${L('목차')}" title="${L('목차')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+        <button type="button" class="ghost-btn sc-ib" data-v="find" aria-label="${L('찾아 바꾸기')}" title="${L('찾아 바꾸기')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
         <button type="button" class="ghost-btn sc-ib" data-v="opt" aria-label="${L('보기 설정')}" title="${L('보기 설정')}">Aa</button>
         <div class="sc-tabs" id="scTabs" role="tablist" hidden></div>
       </div>
       <div class="sc-panes" id="scPanes"><div class="sc-pane" data-k="a"></div><div class="sc-pane" data-k="b"></div></div>
-      <div class="sc-pop" id="scToc" hidden></div><div class="sc-pop" id="scOpt" hidden></div>`;
+      <div class="sc-pop" id="scToc" hidden></div><div class="sc-pop" id="scOpt" hidden></div><div class="sc-pop" id="scFind" hidden></div>`;
     document.body.appendChild(dlg);
     dlg.addEventListener('click', onClick);
+    dlg.addEventListener('input', (e) => { if (e.target.id === 'scFq') { find.at = -1; countFind(); } });
+    dlg.addEventListener('keydown', (e) => { if (e.target.id === 'scFq' && e.key === 'Enter') { e.preventDefault(); findNext(); } });
     dlg.addEventListener('change', (e) => {
       if (e.target.dataset.pick) { const k = e.target.dataset.pick; V.pick[k] = +e.target.value; fill(k, 0); }
     });
     dlg.addEventListener('close', () => {
-      savePos(); releaseWake(); closeMenu(); closePops();
+      savePos(); releaseWake(); closeMenu(); closePops(); edit = null;
       for (const p of panes()) { p._io?.disconnect(); p._far?.disconnect(); p.innerHTML = ''; p._pdf = null; }
       V = null; dlg.classList.remove('imm');
       fillHome(); fillSide();
@@ -572,7 +590,7 @@
     if (!dlg.open) dlg.showModal();
     requestWake();
     openGroup(g.gid);
-    if (!ls.get('voicebox.scriptHint', 0)) { ls.set('voicebox.scriptHint', 1); setTimeout(() => toast(L('화면을 한 번 탭하면 버튼이 숨어요. 줄을 길게 누르면 명대사로 담아요.')), 800); }
+    if (!ls.get('voicebox.scriptHint', 0)) { ls.set('voicebox.scriptHint', 1); setTimeout(() => toast(L('화면을 한 번 탭하면 버튼이 숨어요. 줄을 길게 누르면 명대사로 담거나 고칠 수 있어요.')), 800); }
   }
   function openGroup(gid) {
     if (V.g) savePos();
@@ -628,29 +646,28 @@
     const novel = V.group?.cat === 'extra' && !V.group.asScript;
     let n = 0;
     const lineNos = hasLineNos(t.split('\n'));
-    const line = (l0) => {
+    const line = (l0, r) => {
       const i = n++;
       let no = '', l = l0;
       if (lineNos) { const m = l0.match(/^\s*(\d{1,4})\s+(?=\S)/); if (m) { no = `<span class="lno">${m[1]}</span>`; l = l0.slice(m[0].length); } }
       const q = qs.has(l.trim()) ? ' q' : '';
       // 부록(소설식): 화자 색칠 없이 한 줄을 한 문단으로. 「」·（）·전각 공백으로 시작하는 줄은 들여 쓰지 않아요.
-      if (novel) return `<span class="ln${q}${/^[\s　]*[「『（(“"]/.test(l) || /^　/.test(l) ? ' ni' : ''}" data-i="${i}">${no}${esc(l.replace(/^[ \t]+/, ''))}</span>`;
-      if (/^\s*[（(][^）)]*[）)]\s*$/.test(l)) return `<span class="ln sd${q}" data-i="${i}">${no}${esc(l)}</span>`;
+      if (novel) return `<span class="ln${q}${/^[\s　]*[「『（(“"]/.test(l) || /^　/.test(l) ? ' ni' : ''}" data-i="${i}" data-r="${r}">${no}${esc(l.replace(/^[ \t]+/, ''))}</span>`;
+      if (/^\s*[（(][^）)]*[）)]\s*$/.test(l)) return `<span class="ln sd${q}" data-i="${i}" data-r="${r}">${no}${esc(l)}</span>`;
       const m = l.match(/^\s*([^\s：:「『（(/]{1,14})\s*(?:[：:]\s*|(?=[「『]))(.+)$/);
-      return `<span class="ln${q}" data-i="${i}">${no}${m ? `<span class="sp">${esc(m[1])}</span>${esc(m[2])}` : esc(l)}</span>`;
+      return `<span class="ln${q}" data-i="${i}" data-r="${r}">${no}${m ? `<span class="sp">${esc(m[1])}</span>${esc(m[2])}` : esc(l)}</span>`;
     };
-    return t.replace(/\r/g, '').split(/\n\s*\n/).map((block) => {
-      const out = []; let buf = [];
-      const flush = () => { if (buf.length) out.push(novel ? buf.map((x) => '<p class="np">' + x + '</p>').join('') : '<p>' + buf.join('<br>') + '</p>'); buf = []; };
-      for (const l of block.split('\n')) {
-        if (!l.trim()) continue;
-        const h = headOf(l);
-        if (h) { flush(); out.push(`<h3 data-k="${h.key}"${h.key[0] === 'p' ? ' class="pg"' : ''}>${esc(h.text)}</h3>`); }
-        else buf.push(line(l));
-      }
-      flush();
-      return out.join('');
-    }).join('');
+    // 빈 줄로 문단을 나눠요. 줄마다 원래 몇 번째 줄인지(data-r)를 달아서 '이 줄 고치기'에 써요.
+    const out = []; let buf = [];
+    const flush = () => { if (buf.length) out.push(novel ? buf.map((x) => '<p class="np">' + x + '</p>').join('') : '<p>' + buf.join('<br>') + '</p>'); buf = []; };
+    t.replace(/\r/g, '').split('\n').forEach((l, r) => {
+      if (!l.trim()) { flush(); return; }
+      const h = headOf(l);
+      if (h) { flush(); out.push(`<h3 data-k="${h.key}"${h.key[0] === 'p' ? ' class="pg"' : ''}>${esc(h.text)}</h3>`); }
+      else buf.push(line(l, r));
+    });
+    flush();
+    return out.join('');
   }
 
   /* ---------- PDF 대본 ---------- */
@@ -659,17 +676,18 @@
     const stale = () => V !== cur || V.seq !== seq;
     const list = cur.files[k];
     p._io?.disconnect(); p._far?.disconnect();
-    p._pdf = null;
+    p._pdf = null; p._text = null; p._blob = null; p._undo = [];
     const x = list[cur.pick[k]];
     p.innerHTML = `<div class="sc-lab">${kindLabel(k)}${list.length > 1
       ? `<select data-pick="${k}" aria-label="${L('파일 고르기')}">${list.map((f, i) => `<option value="${i}"${i === cur.pick[k] ? ' selected' : ''}>${esc(niceName(f.name) || f.type)}</option>`).join('')}</select>`
-      : x ? `<span>${esc(niceName(x.name))}</span>` : ''}</div>`;
+      : x ? `<span>${esc(niceName(x.name))}</span>` : ''}${x ? `<button type="button" class="sc-lb" data-v="undo" data-k="${k}" hidden title="${L('되돌리기')}">↶ ${L('되돌리기')}</button><button type="button" class="sc-lb" data-v="dl" data-k="${k}" aria-label="${L('내려받기')}" title="${L('내려받기')}">⤓</button>` : ''}</div>`;
     const msg = (t) => { let m = p.querySelector('.sc-msg'); if (!m) { m = document.createElement('div'); m.className = 'sc-msg'; p.appendChild(m); } m.textContent = t; return m; };
     if (!x) { msg(L('{k}이 아직 없어요. 상세 화면에서 붙일 수 있어요.', { k: kindLabel(k) })); return; }
     const m = msg(L('불러오는 중…'));
     try {
       const blob = await fileBlob(x.src);
       if (stale()) return;
+      p._blob = blob;
       const u8 = new Uint8Array(await blob.arrayBuffer());
       if (x.type === 'text' && isPdfBytes(u8)) {
         // 예전 판에서 PDF가 글로 바뀌어 저장된 경우: 내용이 이미 깨져서 다시 붙여야 해요.
@@ -678,6 +696,7 @@
       }
       if (x.type === 'text') {
         const text = decodeText(u8);
+        p._text = text.replace(/\r/g, '');
         m.remove();
         const d = document.createElement('div'); d.className = 'sc-txt'; d.dataset.kind = k; d.innerHTML = textHtml(text, k); p.appendChild(d);
       } else {
@@ -902,7 +921,7 @@
     const qs = V.quotes();
     if (qs.length) html += `<h4>${L('명대사')} ${qs.length}</h4>` + qs.map((q, i) => `<button type="button" class="it" data-jq="${i}"><span>${esc(q.text)}</span></button>`).join('');
     el.innerHTML = html || `<div class="empty">${L('아직 불러오는 중이에요.')}</div>`;
-    dlg.querySelector('#scOpt').hidden = true;
+    dlg.querySelector('#scOpt').hidden = true; dlg.querySelector('#scFind').hidden = true;
     el.hidden = false;
   }
   function openOpt() {
@@ -916,7 +935,7 @@
       <div class="row"><span>${L('함께 스크롤')}</span>${seg('sync', [[true, L('켜기')], [false, L('끄기')]])}</div>
       <div class="row"><span>${L('PDF 여백 자르기')}</span>${seg('crop', [[true, L('켜기')], [false, L('끄기')]])}</div>
       <div class="row"><span>${L('화면 꺼짐 막기')}</span>${seg('wake', [[true, L('켜기')], [false, L('끄기')]])}</div>`;
-    dlg.querySelector('#scToc').hidden = true;
+    dlg.querySelector('#scToc').hidden = true; dlg.querySelector('#scFind').hidden = true;
     el.hidden = false;
   }
   function setOpt(key, raw) {
@@ -932,16 +951,16 @@
     const b = e.target.closest('button');
     const inPop = e.target.closest('.sc-pop, .sc-menu');
     if (!b && !inPop && e.target.closest('.sc-panes')) {
-      if (e.target.closest('select, input')) return;
+      if (e.target.closest('select, input, textarea, .sc-ed')) return;
       // 본문을 한 번 탭: 열린 창이 있으면 닫고, 없으면 몰입 모드를 켜고 꺼요.
-      if (menuEl || !dlg.querySelector('#scToc').hidden || !dlg.querySelector('#scOpt').hidden) { closeMenu(); closePops(); return; }
+      if (menuEl || !dlg.querySelector('#scToc').hidden || !dlg.querySelector('#scOpt').hidden || !dlg.querySelector('#scFind').hidden) { closeMenu(); closePops(); return; }
       dlg.classList.toggle('imm');
       return;
     }
     if (!inPop) closeMenu();
     if (!b) return;
     const v = b.dataset.v;
-    if (b.closest('.sc-bar') && v !== 'toc' && v !== 'opt') closePops();
+    if (b.closest('.sc-bar') && v !== 'toc' && v !== 'opt' && v !== 'find') closePops();
     if (b.dataset.l && b.closest('.sc-bar')) setLayout(b.dataset.l, true);
     if (b.dataset.gtab && b.dataset.gtab !== V.g) openGroup(b.dataset.gtab);
     if (v === 'close') dlg.close();
@@ -967,6 +986,15 @@
       } else toast(L('이 대본에서 그 줄을 찾지 못했어요.'));
     }
     if (b.dataset.mq) toggleQuote();
+    if (b.dataset.me) { const ln = menuLine; closeMenu(); if (ln) editLine(ln); }
+    if (v === 'dl') downloadFile(V.files[b.dataset.k][V.pick[b.dataset.k]], pane(b.dataset.k)._blob);
+    if (v === 'undo') undoEdit(b.dataset.k);
+    if (v === 'find') { const t = dlg.querySelector('#scFind'); if (t.hidden) openFind(); else t.hidden = true; }
+    if (v === 'fnext') findNext();
+    if (v === 'frep') replaceAll(b);
+    if (b.dataset.fk) { find.k = b.dataset.fk; openFind(); }
+    if (v === 'edsave') saveLine(b);
+    if (v === 'edcancel') closeEdit();
     if (b.dataset.mc) {
       const t = menuLine?.textContent.trim() || '';
       closeMenu();
@@ -1005,7 +1033,7 @@
     menuLine = ln;
     menuEl = document.createElement('div');
     menuEl.className = 'sc-menu';
-    menuEl.innerHTML = `<button type="button" data-mq="1">${has ? L('명대사에서 빼기') : L('명대사로 담기')}</button><button type="button" data-mc="1">${L('복사')}</button>`;
+    menuEl.innerHTML = `<button type="button" data-mq="1">${has ? L('명대사에서 빼기') : L('명대사로 담기')}</button><button type="button" data-mc="1">${L('복사')}</button><button type="button" data-me="1">${L('이 줄 고치기')}</button>`;
     dlg.appendChild(menuEl);
     const r = ln.getBoundingClientRect(), d = dlg.getBoundingClientRect();
     const mw = menuEl.offsetWidth, mh = menuEl.offsetHeight;
@@ -1026,6 +1054,173 @@
     const r = await save(V.id, { quotes: next });
     if (r) toast(i >= 0 ? L('명대사에서 뺐어요.') : L('명대사로 담았어요. 작품 상세에서 감상에 넣을 수 있어요.'));
     else ln.classList.toggle('q', i >= 0);
+  }
+
+  /* ---------- 내려받기 ---------- */
+  // 폰: 공유 창(파일에 저장·다른 앱으로) · PC: 다운로드 폴더로. 이름은 올릴 때 이름(깨진 %E5… 는 읽을 수 있게).
+  function fileName(x) {
+    let n = niceName(x.name).trim() || L('대본');
+    n = n.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 120);
+    return /\.(pdf|txt|md)$/i.test(n) ? n : n + (x.type === 'pdf' ? '.pdf' : '.txt');
+  }
+  async function downloadFile(x, ready) {
+    if (!x) return;
+    try {
+      const blob = ready || (await fileBlob(x.src));
+      const type = x.type === 'pdf' ? 'application/pdf' : 'text/plain';
+      const file = new File([blob], fileName(x), { type });
+      if (window.VB_MOBILE && navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); return; }
+        catch (e) { if (e.name === 'AbortError') return; }
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file); a.download = file.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    } catch (e) { toast(L('내려받지 못했어요: ') + (e.message || e), true); }
+  }
+
+  /* ---------- 글 고치기 (텍스트 파일만) ---------- */
+  // 고친 글은 새 파일로 올리고 작품의 파일을 바꿔 달아요. 고치기 전 파일은 '쓰지 않는 이미지 정리' 전까지 남아서,
+  // 뷰어를 닫기 전까지 ↶ 되돌리기로 돌아갈 수 있어요. 읽던 위치·명대사는 그대로예요.
+  async function swapSrc(x, src, size) {
+    const cur = workOf(V.id)?.scripts || [];
+    const i = cur.findIndex((s) => s.src === x.src && s.kind === x.kind);
+    if (i < 0) { toast(L('이 파일을 작품에서 찾지 못했어요.'), true); return false; }
+    if (cur[i].src !== src) {
+      const r = await save(V.id, { scripts: cur.map((s, j) => (j === i ? { ...s, src, size } : s)) });
+      if (!r) return false;
+    }
+    x.src = src; x.size = size;
+    return true;
+  }
+  function showText(k, text) {
+    const p = pane(k), d = p.querySelector('.sc-txt');
+    if (!d) return;
+    const loc = getLoc(p);
+    p._text = text;
+    d.innerHTML = textHtml(text, k);
+    p._blob = new Blob([text], { type: 'text/plain' });
+    p.querySelector('[data-v="undo"]').hidden = !p._undo.length;
+    requestAnimationFrame(() => setLoc(p, loc));
+  }
+  let busy = false;
+  async function commitText(k, text) {
+    const p = pane(k), x = V.files[k][V.pick[k]];
+    if (!x || x.type !== 'text' || p._text == null || busy) return false;
+    if (text === p._text) return true;
+    busy = true;
+    try {
+      const blob = new Blob([text], { type: 'text/plain' });
+      const r = await api('api/script-upload?work=' + encodeURIComponent(V.id), { body: blob, raw: true, type: blob.type });
+      const prev = { src: x.src, size: x.size, text: p._text };
+      if (!(await swapSrc(x, r.src, r.size || blob.size))) return false;
+      p._undo.push(prev);
+      showText(k, text);
+      return true;
+    } catch (e) { toast(L('고치지 못했어요: ') + (e.message || e), true); return false; }
+    finally { busy = false; }
+  }
+  async function undoEdit(k) {
+    const p = pane(k), x = V.files[k][V.pick[k]], prev = p._undo[p._undo.length - 1];
+    if (!prev || busy) return;
+    busy = true;
+    try {
+      if (await swapSrc(x, prev.src, prev.size)) { p._undo.pop(); showText(k, prev.text); toast(L('되돌렸어요.')); }
+    } finally { busy = false; }
+  }
+  // 줄 바로 고치기: 길게 누른 줄이 입력 칸으로 바뀌어요. (줄 앞 번호 0001 은 그대로 두고 글만 고쳐요)
+  let edit = null;
+  const lineNoOf = (p, raw) => (hasLineNos(p._text.split('\n')) ? (raw.match(/^\s*\d{1,4}\s+(?=\S)/) || [''])[0] : '');
+  function editLine(ln) {
+    closeEdit();
+    const k = ln.closest('.sc-txt').dataset.kind, p = pane(k), r = +ln.dataset.r;
+    if (p._text == null) return toast(L('PDF는 글을 고칠 수 없어요. 텍스트 파일만 고칠 수 있어요.'));
+    const raw = p._text.split('\n')[r] ?? '';
+    const pre = lineNoOf(p, raw);
+    const box = document.createElement('div');
+    box.className = 'sc-ed';
+    box.innerHTML = `<textarea rows="2" aria-label="${L('이 줄 고치기')}"></textarea><div class="sc-edb"><span>${L('줄을 나누려면 줄바꿈')}</span><button type="button" class="ghost-btn" data-v="edcancel">${L('취소')}</button><button type="button" class="primary-btn" data-v="edsave">${L('저장')}</button></div>`;
+    const ta = box.querySelector('textarea');
+    ta.value = raw.slice(pre.length);
+    const fit = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; };
+    ta.addEventListener('input', fit);
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeEdit(); } if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveLine(box.querySelector('[data-v="edsave"]')); } });
+    ln.after(box); ln.hidden = true;
+    edit = { k, r, raw, pre, ln, box };
+    fit(); ta.focus({ preventScroll: true });
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+  function closeEdit() {
+    if (!edit) return;
+    edit.box.remove(); edit.ln.hidden = false; edit = null;
+  }
+  async function saveLine(btn) {
+    if (!edit) return;
+    const { k, r, raw, pre, box } = edit, p = pane(k);
+    const val = box.querySelector('textarea').value.replace(/\r/g, '');
+    if (pre + val === raw) return closeEdit();
+    const lines = p._text.split('\n');
+    if (lines[r] !== raw) { closeEdit(); return toast(L('글이 바뀌어서 고치지 못했어요. 다시 해 주세요.'), true); }
+    lines.splice(r, 1, ...(pre + val).split('\n'));
+    btn.disabled = true;
+    const ok = await commitText(k, lines.join('\n'));
+    if (ok) { edit = null; toast(L('고쳤어요.')); }
+    else btn.disabled = false;
+  }
+
+  /* ---------- 찾아 바꾸기 ---------- */
+  const find = { k: '', at: -1 };
+  const textKinds = () => ['a', 'b'].filter((k) => pane(k)._text != null);
+  const countOf = (text, q) => (q ? text.split(q).length - 1 : 0);
+  function openFind() {
+    const el = dlg.querySelector('#scFind');
+    const ks = textKinds();
+    if (!ks.includes(find.k)) find.k = ks.find((k) => shown(pane(k))) || ks[0] || '';
+    const q = el.querySelector('#scFq')?.value || '', r = el.querySelector('#scFr')?.value || '';
+    el.innerHTML = ks.length ? `
+      ${ks.length > 1 ? `<div class="row"><span>${L('어디서')}</span><div class="seg">${ks.map((k) => `<button type="button" data-fk="${k}" class="${find.k === k ? 'on' : ''}">${kindLabel(k)}</button>`).join('')}</div></div>` : ''}
+      <div class="sc-fd"><input id="scFq" placeholder="${L('찾을 말')}" autocomplete="off"><input id="scFr" placeholder="${L('바꿀 말 (비우면 지워요)')}" autocomplete="off"></div>
+      <div class="row"><span class="sc-fc" id="scFc"></span><button type="button" class="ghost-btn" data-v="fnext">${L('다음 찾기')}</button><button type="button" class="primary-btn" data-v="frep">${L('모두 바꾸기')}</button></div>
+      <p class="sc-fh">${L('글자 그대로 찾아요. 바꾼 뒤에도 ↶ 되돌리기로 돌아갈 수 있어요.')}</p>`
+      : `<div class="empty">${L('PDF는 글을 고칠 수 없어요. 텍스트 파일만 고칠 수 있어요.')}</div>`;
+    const fq = el.querySelector('#scFq'), fr = el.querySelector('#scFr');
+    if (fq) { fq.value = q; fr.value = r; }
+    dlg.querySelector('#scToc').hidden = true; dlg.querySelector('#scOpt').hidden = true;
+    el.hidden = false;
+    find.at = -1;
+    countFind();
+    if (fq && !q && !window.VB_MOBILE) fq.focus();
+  }
+  function countFind() {
+    const c = dlg.querySelector('#scFc'), q = dlg.querySelector('#scFq')?.value || '';
+    if (!c) return;
+    const p = find.k && pane(find.k);
+    c.textContent = !q || !p ? '' : L('{n}곳', { n: countOf(p._text || '', q) });
+  }
+  function findNext() {
+    const q = dlg.querySelector('#scFq')?.value || '';
+    const p = find.k && pane(find.k);
+    if (!q || !p) return;
+    const lns = [...p.querySelectorAll('.sc-txt .ln')].filter((x) => x.textContent.includes(q));
+    if (!lns.length) return toast(L('찾는 말이 없어요.'));
+    if (!shown(p)) setLayout(find.k);
+    find.at = (find.at + 1) % lns.length;
+    const ln = lns[find.at];
+    requestAnimationFrame(() => { jump(p, ln.offsetTop - 80); ln.classList.add('flash'); setTimeout(() => ln.classList.remove('flash'), 1400); });
+    const c = dlg.querySelector('#scFc'); if (c) c.textContent = `${find.at + 1} / ${lns.length}`;
+  }
+  async function replaceAll(btn) {
+    const q = dlg.querySelector('#scFq')?.value || '', r = dlg.querySelector('#scFr')?.value ?? '';
+    const k = find.k, p = k && pane(k);
+    if (!q || !p || p._text == null) return;
+    const n = countOf(p._text, q);
+    if (!n) return toast(L('찾는 말이 없어요.'));
+    closeEdit();
+    btn.disabled = true;
+    const ok = await commitText(k, p._text.split(q).join(r));
+    btn.disabled = false;
+    if (ok) { toast(L('{n}곳을 바꿨어요.', { n })); find.at = -1; countFind(); }
   }
 
   /* ---------- 화면 꺼짐 막기 ---------- */
